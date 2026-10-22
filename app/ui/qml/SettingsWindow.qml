@@ -313,7 +313,6 @@ ApplicationWindow {
                     headMouse: dialog.settings.headMouse
                     readings: App.headMouseAxes
                     calibrating: App.headMouseCalibrating
-                    locked: dialog.settings.lockUi
                     tracking: App.tracking
                     presets: App.headMousePresets
                     smallTextSize: Theme.smallTextSize

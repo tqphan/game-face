@@ -104,7 +104,7 @@ Rules:
 - **Click stabilisation (optional):** freeze the pointer for about 150 ms after a binding presses a mouse button. Making an expression to click moves your head a little. How the worker detects the press (checking the command for `mouse.press`/`mouse.click`, or a hook in `ScriptRunner`) gets decided in phase 5.
 
 ### 7. UI (QML)
-- **Head mouse section in the settings**, with a Pointer tab and a Scroll tab. Each control is disabled while the UI is locked.
+- **Head mouse section in the settings**, with a Pointer tab and a Scroll tab. Like the rest of Settings, it stays editable while the UI is locked.
 - **Presets** per group set all the sources and ranges at once:
   - *Head turn*: `headYaw` / `headPitch` (default)
   - *Head position*: `headX` / `headY`
@@ -158,7 +158,7 @@ Checks that `FaceTracker` reports the right signals, with the right signs, for r
 - each preset fills in the expected sources and ranges
 - a custom source with an error shows the compile error and turns only that axis off
 - Recenter and Calibrate update the shown values
-- every control is disabled while the UI is locked
+- every control is disabled when the page is given `locked` (the app no longer does: Settings ignores Lock UI)
 - the live readout and the overlay puck follow a fed-in signal stream
 
 #### 8.5 Feel (measurements and a simulated user)

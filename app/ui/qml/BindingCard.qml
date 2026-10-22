@@ -143,7 +143,9 @@ Pane {
                 spacing: 8
 
                 ComboBox {
-                    Layout.preferredWidth: 220
+                    // Grows with the text size, so long names like
+                    // mouthLowerDownRight still fit.
+                    Layout.preferredWidth: Math.round(260 * Theme.textScale)
                     model: App.blendshapeNames
                     currentIndex: App.blendshapeNames.indexOf(card.blendshape)
                     enabled: !card.locked
