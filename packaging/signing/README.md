@@ -14,7 +14,7 @@ Keep the same certificate across releases. A new certificate means every user ha
 
 ## Windows: installer and uiAccess
 
-The release publishes `game-face-windows-setup.exe` (Inno Setup, `packaging/windows/game-face.iss`). `packaging/windows/sign.ps1` signs `game-face.exe`, the installer and the uninstaller, and the workflow checks each signature with `signtool verify`.
+The release publishes `game-face-windows.msi` (WiX Toolset 5, `packaging/windows/game-face.wxs`). `packaging/windows/sign.ps1` signs `game-face.exe` and the MSI, and the workflow checks both signatures with `signtool verify`.
 
 Release executables embed `packaging/windows/game-face.manifest` with `uiAccess="true"`, which lets game-face send input to elevated windows. Windows only starts the executable if both of these hold:
 
@@ -23,7 +23,7 @@ Release executables embed `packaging/windows/game-face.manifest` with `uiAccess=
 
 If either one is missing, launching fails with "A referral was returned from the server".
 
-The installer handles both. It always installs to `Program Files\game-face`, and its **Trust the "game-face self-signed" certificate** task (checked by default) adds the certificate to `LocalMachine\Root`. Uninstalling removes that certificate by thumbprint, but only if setup added it. To trust the certificate by hand, run this from an elevated prompt:
+The installer handles both. It always installs to `Program Files\game-face`, and its **Trust the "game-face self-signed" certificate** checkbox (checked by default) adds the certificate to `LocalMachine\Root`. Uninstalling removes that certificate by thumbprint, but only if setup added it. For a silent install, `msiexec /i game-face-windows.msi /qn` trusts the certificate; add `TRUSTCERT=""` to skip it, or `DESKTOPSHORTCUT=1` for a desktop shortcut. Versions up to 0.6.0 used an Inno Setup installer; uninstall that first, as the MSI refuses to install over it. To trust the certificate by hand, run this from an elevated prompt:
 
 ```
 certutil -addstore -f Root game-face-codesign.cer

@@ -1,0 +1,167 @@
+<!--
+  Windows installer for game-face (WiX Toolset 5, MSI). release.yml builds it from the
+  folder that cmake's install step staged:
+
+    wix build -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
+              -d Version=0.1.0 -d DistDir=<install prefix> -d CertFile=<.cer>
+              -d CertThumbprint=<SHA-1>
+              -o game-face-windows.msi game-face.wxs
+
+  release.yml then signs the .msi with packaging/windows/sign.ps1.
+
+  game-face always goes under Program Files: the release exe sets uiAccess="true",
+  and Windows only starts such an exe from a secure location once its signing
+  certificate is in the machine's Trusted Root store (packaging/signing/README.md).
+
+  Properties (for msiexec /qn): TRUSTCERT=1 (default; TRUSTCERT="" skips trusting the
+  certificate), DESKTOPSHORTCUT=1 (off by default).
+-->
+<?ifndef Version?>
+  <?error Pass -d Version=x.y.z?>
+<?endif?>
+<?ifndef DistDir?>
+  <?error Pass -d DistDir=<cmake --install prefix>?>
+<?endif?>
+<?ifndef CertFile?>
+  <?error Pass -d CertFile=<public .cer of the signing certificate>?>
+<?endif?>
+<?ifndef CertThumbprint?>
+  <?error Pass -d CertThumbprint=<SHA-1 thumbprint of that certificate>?>
+<?endif?>
+
+<?define CertName = "game-face self-signed"?>
+<?define Exe = "[INSTALLFOLDER]bin\game-face.exe"?>
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="game-face" Manufacturer="game-face" Version="$(Version)"
+           UpgradeCode="7C1D8E52-3B0A-4F6E-9D27-5A84C6E1F093" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of game-face is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="game_face.ico" SourceFile="game-face.ico" />
+    <Property Id="ARPPRODUCTICON" Value="game_face.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/tqphan/game-face" />
+
+    <!-- Versions up to 0.6.0 came with an Inno Setup installer, which MSI can't upgrade. -->
+    <Property Id="INNOSETUPINSTALL">
+      <RegistrySearch Root="HKLM" Bitness="always64" Type="raw" Name="UninstallString"
+                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{4F2F9E1C-26A9-4A5C-AC06-F58E174E2F1C}_is1" />
+    </Property>
+    <Launch Condition="Installed OR NOT INNOSETUPINSTALL"
+            Message="An older game-face is installed. Uninstall it from Settings &gt; Apps first, then run this installer again." />
+
+    <Property Id="TRUSTCERT" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="game-face" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="game-face" AllowAbsent="no">
+      <Files Directory="INSTALLFOLDER" Include="$(DistDir)\**" />
+
+      <Component Directory="INSTALLFOLDER">
+        <File Source="$(CertFile)" Name="game-face-codesign.cer" />
+      </Component>
+
+      <!-- Installed only when the certificate is trusted, so the certutil actions below
+           can tell whether setup added it. -->
+      <Component Id="TrustCert" Directory="INSTALLFOLDER" Condition="TRUSTCERT" Guid="2E9B6F14-8C3D-4A71-B5E0-9F6D2A7C4B18">
+        <RegistryValue Root="HKLM" Key="Software\game-face\Installer" Name="TrustedCert" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Directory="ProgramMenuFolder">
+        <Shortcut Name="game-face" Target="$(Exe)" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\game-face\Installer" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Directory="DesktopFolder" Condition="DESKTOPSHORTCUT">
+        <Shortcut Name="game-face" Target="$(Exe)" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\game-face\Installer" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- Adds the certificate to LocalMachine\Root when TrustCert is installed. Uninstalling
+         removes exactly this certificate (by thumbprint), and only if setup added it. -->
+    <SetProperty Id="TrustCertificate" Sequence="execute" Before="TrustCertificate"
+                 Value="&quot;[System64Folder]certutil.exe&quot; -f -addstore Root &quot;[INSTALLFOLDER]game-face-codesign.cer&quot;" />
+    <SetProperty Id="UntrustCertificate" Sequence="execute" Before="UntrustCertificate"
+                 Value="&quot;[System64Folder]certutil.exe&quot; -delstore Root $(CertThumbprint)" />
+    <SetProperty Id="TrustCertificateRollback" Sequence="execute" Before="TrustCertificateRollback"
+                 Value="&quot;[System64Folder]certutil.exe&quot; -delstore Root $(CertThumbprint)" />
+    <CustomAction Id="TrustCertificate" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="TrustCertificateRollback" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="UntrustCertificate" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="TrustCertificateRollback" After="InstallFiles" Condition="$TrustCert = 3" />
+      <Custom Action="TrustCertificate" After="TrustCertificateRollback" Condition="$TrustCert = 3" />
+      <Custom Action="UntrustCertificate" Before="RemoveFiles" Condition="$TrustCert = 2" />
+    </InstallExecuteSequence>
+
+    <!-- WixShellExec uses ShellExecute: CreateProcess can't start a uiAccess exe (error
+         740, "requires elevation"); only ShellExecute, which goes through the AppInfo
+         service, can. -->
+    <CustomAction Id="LaunchGameFace" DllEntry="WixShellExec" Impersonate="yes" BinaryRef="Wix4UtilCA_X64" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch game-face" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <!-- WixUI's stock dialogs, wired like WixUI_InstallDir but with CertDlg in place of the
+         license and folder pages: Welcome, CertDlg, Ready. -->
+    <UIRef Id="WixUI_Common" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <UI Id="GameFaceUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="!(loc.Advanced_Font_FaceName)" Size="!(loc.Advanced_Font_Normal_Size)" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="!(loc.Advanced_Font_FaceName)" Size="!(loc.Advanced_Font_Bigger_Size)" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="!(loc.Advanced_Font_FaceName)" Size="!(loc.Advanced_Font_Title_Size)" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <!-- Comes between Welcome and Ready. Explains the certificate and holds the two
+           choices the Inno Setup installer had as tasks. -->
+      <Dialog Id="CertDlg" Width="370" Height="270" Title="!(loc.WelcomeDlg_Title)">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Code-signing certificate" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Why game-face needs to trust its certificate" />
+        <Control Id="Explanation" Type="Text" X="20" Y="52" Width="330" Height="112" NoPrefix="yes"
+                 Text="game-face sends key presses and mouse input to other programs, including programs running as administrator. Windows only allows that for an app installed in Program Files whose signature it trusts.&#13;&#10;&#13;&#10;game-face is signed with its own self-signed certificate, &quot;$(CertName)&quot;, not one bought from a certificate authority, so Windows doesn't trust it on its own. Setup can add it to this computer's Trusted Root Certification Authorities store; uninstalling game-face removes it again.&#13;&#10;&#13;&#10;A trusted root certificate is trusted for everything it signs, so only trust it if you trust the game-face project." />
+        <Control Id="TrustCheckBox" Type="CheckBox" X="20" Y="168" Width="330" Height="17" Property="TRUSTCERT" CheckBoxValue="1"
+                 Text="Trust the &quot;$(CertName)&quot; certificate (required: game-face won't start without it)" />
+        <Control Id="UntrustedWarning" Type="Text" X="36" Y="186" Width="314" Height="26" NoPrefix="yes" HideCondition="TRUSTCERT" ShowCondition="NOT TRUSTCERT"
+                 Text="Windows will refuse to start game-face, with an error such as &quot;A referral was returned from the server&quot;. Skip this only if this computer already trusts the certificate." />
+        <Control Id="DesktopCheckBox" Type="CheckBox" X="20" Y="214" Width="330" Height="17" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="CertDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+      <Publish Dialog="CertDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" />
+      <Publish Dialog="CertDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="CertDlg" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Condition="Installed AND PATCH" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="[WixShellExecTarget]" Value="$(Exe)"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" Order="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchGameFace"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" Order="2" />
+    </UI>
+  </Package>
+</Wix>

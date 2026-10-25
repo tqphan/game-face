@@ -1,6 +1,5 @@
 # Authenticode-signs files with the release certificate. release.yml runs it on
-# game-face.exe, and Inno Setup runs it (as SignTool "gfsign") on the installer
-# and uninstaller.
+# game-face.exe and the MSI installer.
 #
 #   packaging/windows/sign.ps1 <file>...
 #
