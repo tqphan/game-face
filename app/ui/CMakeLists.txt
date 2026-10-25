@@ -8,6 +8,7 @@ qt_policy(SET QTP0004 NEW)
 qt_add_library(game_face_tracking STATIC
     tracking_worker.h tracking_worker.cpp
     frame_player.h frame_player.cpp
+    simple_action.h simple_action.cpp
 )
 target_include_directories(game_face_tracking PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(game_face_tracking PUBLIC
@@ -35,12 +36,14 @@ qt_add_qml_module(game-face
         qml/BindingCard.qml
         qml/TriggerEditor.qml
         qml/CommandField.qml
+        qml/SimpleBindingEditor.qml
         qml/SettingsWindow.qml
         qml/NewProfileDialog.qml
         qml/BlendshapesDialog.qml
         qml/CloseDialog.qml
         qml/Theme.qml
         qml/AppButton.qml
+        qml/GlyphButton.qml
         qml/AppDialogButtons.qml
         qml/AppDialog.qml
         qml/HeadMouseSettings.qml

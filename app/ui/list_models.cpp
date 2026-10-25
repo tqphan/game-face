@@ -1,4 +1,5 @@
 #include "list_models.h"
+#include "simple_action.h"
 
 #include <game_face/core/expression.h>
 #include <game_face/core/head_mouse.h>
@@ -6,8 +7,11 @@
 
 #include <input_devices_simulator/script.h>
 
+#include <QJSValue>
+
 #include <algorithm>
 #include <cctype>
+#include <tuple>
 
 using namespace game_face;
 
@@ -36,6 +40,41 @@ QString commandError(const std::string& text)
         return *head_mouse ? QString() : QString::fromStdString(head_mouse->error().message);
     auto parsed = input_devices_simulator::parseCommand(text);
     return parsed ? QString() : QString::fromStdString(parsed.error().message);
+}
+
+QVariantMap toVariant(const SimpleAction& a)
+{
+    auto str = [](std::string_view v) { return QString::fromUtf8(v.data(), static_cast<qsizetype>(v.size())); };
+    return {{"kind", str(simpleActionKindName(a.kind))}, {"key", str(a.key)},
+            {"button", str(a.button)},                    {"direction", str(scrollDirectionName(a.direction))},
+            {"amount", a.amount},                         {"text", str(a.text)}};
+}
+
+// `changes` over `a`; only the fields it has.
+bool apply(const QVariantMap& changes, SimpleAction& a)
+{
+    auto text = [&](const char* field) { return changes.value(field).toString().toStdString(); };
+    if (changes.contains("kind")) {
+        auto kind = simpleActionKindFromName(text("kind"));
+        if (!kind)
+            return false;
+        a.kind = *kind;
+    }
+    if (changes.contains("direction")) {
+        auto direction = scrollDirectionFromName(text("direction"));
+        if (!direction)
+            return false;
+        a.direction = *direction;
+    }
+    if (changes.contains("key"))
+        a.key = text("key");
+    if (changes.contains("button"))
+        a.button = text("button");
+    if (changes.contains("amount"))
+        a.amount = changes.value("amount").toInt();
+    if (changes.contains("text"))
+        a.text = text("text");
+    return true;
 }
 
 } // namespace
@@ -107,6 +146,7 @@ QHash<int, QByteArray> BindingListModel::roleNames() const
         {StopExpressionRole, "stopExpression"},
         {StopCommandRole, "stopCommand"},
         {StopDebounceRole, "stopDebounce"},
+        {SimpleActionRole, "simpleAction"},
         {StartExpressionErrorRole, "startExpressionError"},
         {StopExpressionErrorRole, "stopExpressionError"},
         {SimpleStartCommandErrorRole, "simpleStartCommandError"},
@@ -143,6 +183,7 @@ QVariant BindingListModel::data(const QModelIndex& index, int role) const
     case StopExpressionRole: return str(b.stop.expression);
     case StopCommandRole: return str(b.stop.command);
     case StopDebounceRole: return b.stop.debounce_ms;
+    case SimpleActionRole: return toVariant(describeSimpleAction(b.simple.start_command, b.simple.stop_command));
     case StartExpressionErrorRole: return s.start_expression_error;
     case StopExpressionErrorRole: return s.stop_expression_error;
     case SimpleStartCommandErrorRole: return s.simple_start_command_error;
@@ -178,6 +219,21 @@ bool BindingListModel::setData(const QModelIndex& index, const QVariant& value, 
     case StopExpressionRole: b.stop.expression = text; break;
     case StopCommandRole: b.stop.command = text; break;
     case StopDebounceRole: b.stop.debounce_ms = std::max(0.0, value.toDouble()); break;
+    case SimpleActionRole: {
+        // Unrecognised commands keep the defaults' key, button, etc.
+        SimpleAction action = describeSimpleAction(b.simple.start_command, b.simple.stop_command);
+        // From QML, a JS object may arrive wrapped in a QJSValue.
+        const QVariantMap changes = value.metaType() == QMetaType::fromType<QJSValue>()
+            ? value.value<QJSValue>().toVariant().toMap()
+            : value.toMap();
+        if (!apply(changes, action))
+            return false;
+        auto commands = simpleActionCommands(action);
+        if (!commands)
+            return false;
+        std::tie(b.simple.start_command, b.simple.stop_command) = *commands;
+        break;
+    }
     default: return false;
     }
 

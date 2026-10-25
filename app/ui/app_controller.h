@@ -67,6 +67,10 @@ class AppController : public QObject {
     Q_PROPERTY(QStringList headSignalNames READ headSignalNames CONSTANT)
     // [{id, name, x, y}] of the head mouse presets.
     Q_PROPERTY(QVariantList headMousePresets READ headMousePresets CONSTANT)
+    // [{value, text}] of the keys and mouse buttons simple bindings offer,
+    // e.g. {value: "KEY_LEFTSHIFT", text: "Left Shift"}.
+    Q_PROPERTY(QVariantList keyChoices READ keyChoices CONSTANT)
+    Q_PROPERTY(QVariantList mouseButtonChoices READ mouseButtonChoices CONSTANT)
     // Live head mouse readout: [{active, raw, normalised}] for pointer X,
     // pointer Y, scroll X and scroll Y.
     Q_PROPERTY(QVariantList headMouseAxes READ headMouseAxes NOTIFY headMouseChanged)
@@ -100,6 +104,8 @@ public:
     QStringList signalNames() const;
     QStringList headSignalNames() const;
     QVariantList headMousePresets() const;
+    QVariantList keyChoices() const;
+    QVariantList mouseButtonChoices() const;
     QVariantList headMouseAxes() const { return headMouseAxes_; }
     bool headMouseCalibrating() const { return headMouseCalibrating_; }
     // The pointer's normalised offset from neutral (x right, y up) and the

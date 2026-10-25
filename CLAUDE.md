@@ -41,6 +41,6 @@ Core tests (Qt Test, `app/core/tests`) never inject input or use the camera, so 
 ## Binding model
 
 A profile is `{name, bindings[]}`, and `user.profiles.json` is `{selection, items[]}`.
-- `simplified: true` → the `simple` block holds one blendshape and a `threshold`. The `pynput.start` command fires when the score rises above the threshold, and `pynput.stop` fires when it drops back below.
+- `simplified: true` → the `simple` block holds one blendshape and a `threshold`. The `pynput.start` command fires when the score rises above the threshold, and `pynput.stop` fires when it drops back below. The UI edits the two commands as one action picked from a list (`app/ui/simple_action.h`: hold a key, click, scroll, head mouse, …; the `simpleAction` model role); commands that aren't one of the actions show as "Custom commands" with the text fields. The saved format doesn't change.
 - `simplified: false` → the `advance` block holds `start` and `stop`. Each one has an expression (`logic`) evaluated against the blendshape scores, a command, and a `debounce` in ms.
 - The command fields are still called "pynput" for historical reasons; the commands are `input_devices_simulator` script (`keyboard.press(...)`, `mouse.move(dx, dy)`, `mouse.position = (x, y)`, …; see its `script.h`).

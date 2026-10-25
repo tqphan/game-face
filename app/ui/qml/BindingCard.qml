@@ -18,6 +18,7 @@ Pane {
     required property string simpleStopCommand
     required property string simpleStartCommandError
     required property string simpleStopCommandError
+    required property var simpleAction
     required property bool simpleActive
     required property real liveValue
     required property string startExpression
@@ -46,9 +47,11 @@ Pane {
         RowLayout {
             Layout.fillWidth: true
 
-            ToolButton {
+            // The glyphs' outer edges are flush with the boxes below.
+            GlyphButton {
                 id: menuButton
-                text: "☰"
+                Layout.leftMargin: -glyphInset
+                glyph: "menu"
                 enabled: !card.locked
                 ToolTip.visible: hovered && !bindingMenu.visible
                 ToolTip.text: qsTr("Binding options")
@@ -92,8 +95,9 @@ Pane {
                 }
             }
             Item { Layout.fillWidth: true }
-            ToolButton {
-                text: "✕"
+            GlyphButton {
+                Layout.rightMargin: -glyphInset
+                glyph: "close"
                 enabled: !card.locked
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Remove binding")
@@ -102,72 +106,27 @@ Pane {
         }
 
         // Simple: one blendshape against a threshold.
-        ColumnLayout {
+        SimpleBindingEditor {
             Layout.fillWidth: true
             visible: card.simplified
-            spacing: 8
-
-            Item {
-                Layout.fillWidth: true
-                implicitHeight: thresholdSlider.implicitHeight
-
-                ProgressBar {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: thresholdSlider.leftPadding
-                    anchors.rightMargin: thresholdSlider.rightPadding
-                    from: 0
-                    to: 100
-                    value: card.liveValue
-                    Material.accent: card.simpleActive ? Material.Green : Material.Grey
-                }
-                Slider {
-                    id: thresholdSlider
-                    anchors.fill: parent
-                    from: 0
-                    to: 100
-                    stepSize: 1
-                    value: card.threshold
-                    enabled: !card.locked
-                    onMoved: card.model.threshold = value
-                    // Only the thumb: the level bar underneath is the track.
-                    background: Item {}
-                    ToolTip.visible: pressed
-                    ToolTip.text: qsTr("Threshold: %1").arg(Math.round(value))
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                ComboBox {
-                    // Grows with the text size, so long names like
-                    // mouthLowerDownRight still fit.
-                    Layout.preferredWidth: Math.round(260 * Theme.textScale)
-                    model: App.blendshapeNames
-                    currentIndex: App.blendshapeNames.indexOf(card.blendshape)
-                    enabled: !card.locked
-                    onActivated: (i) => card.model.blendshape = App.blendshapeNames[i]
-                }
-                CommandField {
-                    Layout.fillWidth: true
-                    label: qsTr("Start command")
-                    text: card.simpleStartCommand
-                    error: card.simpleStartCommandError
-                    readOnly: card.locked
-                    onCommitted: (value) => card.model.simpleStartCommand = value
-                }
-                CommandField {
-                    Layout.fillWidth: true
-                    label: qsTr("Stop command")
-                    text: card.simpleStopCommand
-                    error: card.simpleStopCommandError
-                    readOnly: card.locked
-                    onCommitted: (value) => card.model.simpleStopCommand = value
-                }
-            }
+            action: card.simpleAction
+            startCommand: card.simpleStartCommand
+            stopCommand: card.simpleStopCommand
+            startCommandError: card.simpleStartCommandError
+            stopCommandError: card.simpleStopCommandError
+            keys: App.keyChoices
+            buttons: App.mouseButtonChoices
+            blendshapes: App.blendshapeNames
+            blendshape: card.blendshape
+            threshold: card.threshold
+            liveValue: card.liveValue
+            active: card.simpleActive
+            locked: card.locked
+            onThresholdEdited: (value) => card.model.threshold = value
+            onBlendshapeEdited: (name) => card.model.blendshape = name
+            onActionEdited: (changes) => card.model.simpleAction = changes
+            onStartCommandCommitted: (value) => card.model.simpleStartCommand = value
+            onStopCommandCommitted: (value) => card.model.simpleStopCommand = value
         }
 
         // Advanced: start and stop expressions.

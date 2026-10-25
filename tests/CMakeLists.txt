@@ -4,7 +4,9 @@
 #   tracking       MediaPipe on rendered and transformed images
 #   headmouse-e2e  the tracking worker or the whole app, with input recorded
 #                  as text by input_devices_simulator's RecordingPlatform
-#   qml            Qt Quick Test of the head mouse settings page
+#   core           no camera, MediaPipe or input (also app/core/tests)
+#   qml            Qt Quick Test of the head mouse settings page and the
+#                  simple binding editor
 #   ci-injection   real pointer movement; CI only (GAME_FACE_CI_INJECTION=1)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Multimedia Test)
 set(CMAKE_AUTOMOC ON)
@@ -15,6 +17,12 @@ target_compile_definitions(tst_face_signals PRIVATE GAME_FACE_TEST_ASSETS_DIR="$
 game_face_deploy_mediapipe(tst_face_signals)
 add_test(NAME face_signals COMMAND tst_face_signals)
 set_tests_properties(face_signals PROPERTIES LABELS tracking)
+
+# Simple binding actions to commands and back; no camera, no input.
+qt_add_executable(tst_simple_action tst_simple_action.cpp)
+target_link_libraries(tst_simple_action PRIVATE game_face_tracking Qt6::Test)
+add_test(NAME simple_action COMMAND tst_simple_action)
+set_tests_properties(simple_action PROPERTIES LABELS core)
 
 # The tracking worker with input simulation off: never creates the input simulator.
 qt_add_executable(tst_tracking_worker tst_tracking_worker.cpp worker_harness.h)

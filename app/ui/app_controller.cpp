@@ -1,4 +1,5 @@
 #include "app_controller.h"
+#include "simple_action.h"
 
 #include <game_face/core/settings.h>
 #include <game_face/core/signals.h>
@@ -286,6 +287,29 @@ void AppController::saveHeadMouseSettings()
     auto written = game_face::saveSettings(saved, path);
     if (!written)
         setStatus(QString::fromStdString(written.error().message));
+}
+
+namespace {
+
+QVariantList toVariant(const std::vector<game_face::InputChoice>& choices)
+{
+    QVariantList list;
+    for (const auto& choice : choices)
+        list << QVariantMap{{"value", QString::fromStdString(choice.name)},
+                            {"text", QString::fromStdString(choice.label)}};
+    return list;
+}
+
+} // namespace
+
+QVariantList AppController::keyChoices() const
+{
+    return toVariant(game_face::keyChoices());
+}
+
+QVariantList AppController::mouseButtonChoices() const
+{
+    return toVariant(game_face::mouseButtonChoices());
 }
 
 QStringList AppController::blendshapeNames() const

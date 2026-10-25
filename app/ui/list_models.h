@@ -58,6 +58,9 @@ public:
         StopExpressionRole,
         StopCommandRole,
         StopDebounceRole,
+        // The simple commands as an action, e.g. {kind: "holdKey", key: "KEY_A"};
+        // writing one replaces both commands. See simple_action.h.
+        SimpleActionRole,
         // read-only
         StartExpressionErrorRole,
         StopExpressionErrorRole,
