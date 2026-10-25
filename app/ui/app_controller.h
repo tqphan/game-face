@@ -35,6 +35,9 @@ struct StartupOptions {
     bool recordingInput = false;
     // Start tracking at startup even if the settings don't say to.
     bool startTracking = false;
+    // Select this profile at startup instead of the saved selection: its
+    // index in the list, from 0. Empty: the saved selection.
+    QString profile;
 };
 
 // The `App` singleton QML talks to. Owns settings, profiles, the camera and
@@ -158,6 +161,9 @@ private:
     void retryCamera();
     void clearLiveState();
     void profileStructureChanged();
+    // --profile: selects the profile at this index (from 0), or reports
+    // that there's none.
+    void selectStartupProfile(const QString& index);
     // Marks the profiles unsaved and starts the auto-save timer if it's on.
     void profilesEdited();
     void setProfilesDirty(bool dirty);

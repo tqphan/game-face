@@ -105,6 +105,7 @@ int main(int argc, char** argv)
         {"frames-fps", "Frame rate for an image folder (default: its fps.txt, or 30).", "fps"},
         {"quit-when-frames-end", "Quit after the last frame."},
         {"start-tracking", "Start tracking at startup."},
+        {"profile", "Start with this profile selected: its index in the list, from 0.", "index"},
         {"config", "Folder for settings and profiles (default: the user's).", "dir"},
         {"recording-input", "Print input as text on stdout instead of sending it."},
     });
@@ -114,6 +115,7 @@ int main(int argc, char** argv)
     options.framesFps = parser.value("frames-fps").toDouble();
     options.quitWhenFramesEnd = parser.isSet("quit-when-frames-end");
     options.startTracking = parser.isSet("start-tracking");
+    options.profile = parser.value("profile");
     options.configFolder = parser.value("config");
     options.recordingInput = parser.isSet("recording-input");
     AppController::setStartupOptions(options);

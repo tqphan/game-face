@@ -184,6 +184,8 @@ void AppController::initialize()
         else
             setStatus(QString::fromStdString(loaded.error().message));
     }
+    if (!startupOptions().profile.isEmpty())
+        selectStartupProfile(startupOptions().profile);
     profileStructureChanged();
     emit profileIndexChanged();
 
@@ -192,6 +194,25 @@ void AppController::initialize()
     applySoundSettings();
     if (settings_->autoStartTracking || startupOptions().startTracking)
         startTracking();
+}
+
+// Not an edit: the profiles aren't marked dirty, so starting with --profile
+// doesn't save them.
+void AppController::selectStartupProfile(const QString& index)
+{
+    const int count = static_cast<int>(profileSet_.profiles.size());
+    bool ok = false;
+    const int i = index.trimmed().toInt(&ok);
+    if (!ok || i < 0 || i >= count) {
+        // Not echoing the argument: the status label shows rich text.
+        const QString message = count == 0
+            ? tr("--profile: there are no profiles.")
+            : tr("--profile takes a profile index from 0 to %1.").arg(count - 1);
+        qWarning().noquote() << message;
+        setStatus(message);
+        return;
+    }
+    profileSet_.selection = i;
 }
 
 QStringList AppController::signalNames() const
