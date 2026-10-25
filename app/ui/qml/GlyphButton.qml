@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Shapes
 
 // A tool button with a vector glyph whose edges are whole pixels, unlike a
@@ -17,7 +16,7 @@ ToolButton {
     readonly property real glyphInset: (width - glyphItem.width) / 2
     readonly property alias glyphItem: glyphItem
 
-    readonly property color glyphColor: enabled ? Material.foreground : Material.hintTextColor
+    readonly property color glyphColor: enabled ? palette.buttonText : palette.disabled.buttonText
 
     contentItem: Item {
         implicitWidth: glyphItem.width

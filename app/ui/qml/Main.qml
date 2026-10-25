@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import GameFace
 
@@ -13,8 +12,6 @@ ApplicationWindow {
     visibility: Window.Maximized
     title: "game-face"
 
-    Material.theme: App.settings.theme === "light" ? Material.Light : Material.Dark
-    Material.accent: Material.Teal
     font.pixelSize: Theme.textSize
 
     property bool closeConfirmed: false

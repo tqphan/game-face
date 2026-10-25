@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // Expression, command and debounce for one side (start or stop) of an
@@ -33,7 +32,7 @@ Frame {
             Layout.alignment: Qt.AlignHCenter
             text: editor.title
             font.bold: true
-            color: editor.active ? Material.color(Material.Green) : Material.foreground
+            color: editor.active ? Theme.activeText : editor.palette.windowText
         }
 
         TextField {
@@ -45,8 +44,7 @@ Frame {
             hoverEnabled: !readOnly
             activeFocusOnPress: !readOnly
             selectByMouse: !readOnly
-            color: readOnly ? Material.hintTextColor : Material.foreground
-            Material.accent: editor.expressionError !== "" ? Material.Red : Material.Teal
+            color: readOnly ? palette.placeholderText : palette.text
             onEditingFinished: if (text !== editor.expression) editor.expressionCommitted(text)
         }
         Label {
@@ -55,7 +53,7 @@ Frame {
             text: editor.expressionError
             wrapMode: Text.WordWrap
             font.pixelSize: Theme.smallTextSize
-            color: Material.color(Material.Red)
+            color: Theme.errorText
         }
 
         CommandField {

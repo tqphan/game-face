@@ -1,9 +1,8 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import GameFace
 
-AppDialog {
+Dialog {
     id: dialog
 
     anchors.centerIn: Overlay.overlay
@@ -11,15 +10,13 @@ AppDialog {
     modal: true
     title: qsTr("Create profile")
     footer: DialogButtonBox {
-        AppButton {
+        Button {
             text: qsTr("Cancel")
-            flat: true
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
         }
-        AppButton {
+        Button {
             text: qsTr("Create")
             highlighted: true
-            Material.accent: Theme.primaryButton
             DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
         }
     }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // The head mouse settings page. Takes everything it shows as properties
@@ -58,7 +57,7 @@ ColumnLayout {
         visible: page.calibrating
         wrapMode: Text.WordWrap
         text: qsTr("Calibrating: move your head as far as is comfortable each way.")
-        color: Material.accentColor
+        color: palette.accent
     }
 
     TabBar {

@@ -1,20 +1,10 @@
 pragma Singleton
 import QtQuick
-import QtQuick.Controls.Material
 import GameFace
 
-// Fill colours for highlighted (filled) buttons. Material's dark theme uses
-// light accent shades, which are too pale behind white button text; these
-// darker shades keep white text at WCAG AA contrast (4.5:1 or better) in both
-// themes. Flat buttons keep the regular accent, since their text sits on the
-// window background.
+// Text sizes and status colours. Everything else comes from the platform's
+// style and palette.
 QtObject {
-    readonly property color primaryButton: Material.color(Material.Teal, Material.Shade700)   // 5.3:1
-    readonly property color positiveButton: Material.color(Material.Green, Material.Shade800) // 5.1:1
-    readonly property color dangerButton: Material.color(Material.Red, Material.Shade700)     // 5.0:1
-    // Lock UI while locked: a colour no other button uses.
-    readonly property color lockedButton: Material.color(Material.DeepOrange, Material.Shade900) // 5.6:1
-
     // Text sizes, scaled by Settings > Display > Text size. Windows set
     // textSize as their font, which every control inherits.
     readonly property real textScale: App.settings.textScale
@@ -23,6 +13,12 @@ QtObject {
     readonly property int largeTextSize: Math.round(18 * textScale)
     readonly property int titleTextSize: Math.round(22 * textScale)
 
-    // Layer behind modal dialogs in the dark theme (Material's is too light).
-    readonly property color darkModalDim: Qt.rgba(0, 0, 0, 0.7)
+    // Status colours (Windows' critical, caution and success text colours),
+    // readable on the window background in either theme.
+    readonly property bool dark: App.settings.theme !== "light"
+    readonly property color errorText: dark ? "#ff99a4" : "#c42b1c"
+    readonly property color warningText: dark ? "#fce100" : "#9d5d00"
+    readonly property color activeText: dark ? "#6ccb5f" : "#0f7b0f"
+    // The level bar of a simple binding that isn't firing.
+    readonly property color inactiveLevel: "#8a8a8a"
 }

@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import GameFace
 
 // Asks before closing; closes by itself after 10 seconds (as the original
 // app does).
-AppDialog {
+Dialog {
     id: dialog
 
     signal confirmed()
@@ -17,15 +16,13 @@ AppDialog {
     title: qsTr("Close game-face?")
 
     footer: DialogButtonBox {
-        AppButton {
+        Button {
             text: qsTr("Don't close")
-            flat: true
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
         }
-        AppButton {
+        Button {
             text: qsTr("Close now")
             highlighted: true
-            Material.accent: Theme.primaryButton
             DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
         }
     }

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // One head mouse axis: its source expression, sensitivity, direction and
@@ -31,7 +30,6 @@ ColumnLayout {
         placeholderText: qsTr("Off (e.g. headYaw, headX, headRoll)")
         font.family: "monospace"
         enabled: !editor.locked
-        Material.accent: editor.axis.error !== "" ? Material.Red : Material.Teal
         onEditingFinished: editor.axis.source = text.trim()
     }
     Label {
@@ -41,7 +39,7 @@ ColumnLayout {
         text: editor.axis.error
         wrapMode: Text.WordWrap
         font.pixelSize: editor.smallTextSize
-        color: Material.color(Material.Red)
+        color: Theme.errorText
     }
 
     RowLayout {
@@ -97,6 +95,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Label {
+            id: readingLabel
             objectName: "reading"
             Layout.preferredWidth: Math.max(220, implicitWidth)
             opacity: 0.8
@@ -112,7 +111,7 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 8
             radius: 4
-            color: Material.dividerColor
+            color: readingLabel.palette.mid
             Rectangle {
                 readonly property real n: editor.reading && editor.reading.active
                                           ? Math.max(-1, Math.min(1, editor.reading.normalised)) : 0
@@ -120,13 +119,13 @@ ColumnLayout {
                 width: Math.abs(n) * parent.width / 2
                 height: parent.height
                 radius: 4
-                color: Material.accentColor
+                color: readingLabel.palette.accent
             }
             Rectangle {
                 x: parent.width / 2 - 1
                 width: 2
                 height: parent.height
-                color: Material.foreground
+                color: readingLabel.palette.windowText
                 opacity: 0.5
             }
         }

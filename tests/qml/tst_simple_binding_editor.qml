@@ -200,7 +200,8 @@ Item {
         }
 
         // The level bar spans the boxes, and the thumb's center sits on the
-        // threshold's place on it.
+        // threshold's place on it, within the half pixel a style may round
+        // the thumb's position by.
         function test_thresholdOnTheLevelBar() {
             const level = child("level"), slider = child("threshold")
             waitForRendering(editor)
@@ -211,7 +212,7 @@ Item {
                 waitForRendering(editor)
                 const handle = slider.handle
                 const center = handle.mapToItem(editor, handle.width / 2, 0).x
-                fuzzyCompare(center, value / 100 * level.width, 0.01, "threshold " + value)
+                fuzzyCompare(center, value / 100 * level.width, 0.5, "threshold " + value)
             }
         }
 

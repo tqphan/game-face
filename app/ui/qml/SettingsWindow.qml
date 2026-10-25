@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import GameFace
@@ -21,9 +20,6 @@ ApplicationWindow {
     modality: Qt.ApplicationModal
     title: qsTr("Settings")
 
-    // A separate window doesn't inherit the main window's Material settings.
-    Material.theme: App.settings.theme === "light" ? Material.Light : Material.Dark
-    Material.accent: Material.Teal
     font.pixelSize: Theme.textSize
 
     // Centered over the main window, like the popup it replaces.
@@ -42,7 +38,7 @@ ApplicationWindow {
         onActivated: dialog.close()
     }
 
-    footer: AppDialogButtons {
+    footer: DialogButtonBox {
         standardButtons: DialogButtonBox.Save | DialogButtonBox.Close
         onAccepted: {
             App.saveSettings()
@@ -87,6 +83,7 @@ ApplicationWindow {
         signal shownToggled(bool shown)
         Layout.fillWidth: true
         CheckBox {
+            id: shownBox
             Layout.fillWidth: true
             text: row.label
             checked: row.shown
@@ -98,7 +95,7 @@ ApplicationWindow {
             implicitHeight: 28
             radius: 4
             color: "#cccccc"
-            border.color: Material.dividerColor
+            border.color: shownBox.palette.mid
             Grid {
                 anchors.fill: parent
                 anchors.margins: 1
@@ -118,7 +115,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 radius: 4
                 color: row.meshColor
-                border.color: Material.dividerColor
+                border.color: shownBox.palette.mid
             }
             MouseArea {
                 anchors.fill: parent
@@ -431,7 +428,7 @@ ApplicationWindow {
                     value: dialog.settings.meshTessellationWidth
                     onMoved: (v) => dialog.settings.meshTessellationWidth = v
                 }
-                AppButton {
+                Button {
                     text: qsTr("Reset face mesh style")
                     onClicked: dialog.settings.resetMeshStyle()
                 }

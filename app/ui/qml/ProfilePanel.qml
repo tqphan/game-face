@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import QtMultimedia
 import GameFace
@@ -12,7 +11,6 @@ Pane {
     signal settingsRequested()
     signal blendshapesRequested()
 
-    Material.elevation: 2
     padding: 16
 
     ColumnLayout {
@@ -38,29 +36,26 @@ Pane {
         RowLayout {
             Layout.fillWidth: true
             uniformCellSizes: true
-            AppButton {
+            Button {
                 Layout.fillWidth: true
                 text: qsTr("Create profile")
                 highlighted: true
-                Material.accent: Theme.primaryButton
                 enabled: !App.settings.lockUi
                 onClicked: panel.newProfileRequested()
             }
-            AppButton {
+            Button {
                 Layout.fillWidth: true
                 // Highlighted while there are unsaved changes; a failed save
                 // keeps it that way and reports the error in the status line.
                 text: App.profilesDirty ? qsTr("Save profiles") : qsTr("Saved")
                 highlighted: App.profilesDirty
-                Material.accent: Theme.primaryButton
                 enabled: App.profilesDirty
                 onClicked: App.saveProfiles()
             }
-            AppButton {
+            Button {
                 Layout.fillWidth: true
                 text: qsTr("Remove profile")
                 enabled: !App.settings.lockUi && App.profiles.count > 0
-                Material.accent: Material.Red
                 onClicked: removeConfirm.open()
             }
         }
@@ -102,36 +97,33 @@ Pane {
             Layout.fillWidth: true
             // Equal widths; otherwise the longer label gets the wider button.
             uniformCellSizes: true
-            AppButton {
+            Button {
                 Layout.fillWidth: true
                 text: qsTr("Settings")
                 onClicked: panel.settingsRequested()
             }
-            AppButton {
+            Button {
                 Layout.fillWidth: true
                 text: qsTr("Blendshapes")
                 onClicked: panel.blendshapesRequested()
             }
         }
 
-        AppButton {
+        Button {
             Layout.fillWidth: true
             text: App.tracking ? qsTr("Stop tracking") : qsTr("Start tracking")
             highlighted: App.tracking
-            Material.accent: Theme.positiveButton
             enabled: !App.settings.lockUi
             onClicked: App.toggleTracking()
         }
 
-        AppButton {
+        Button {
             Layout.fillWidth: true
             text: App.settings.lockUi ? qsTr("LOCKED") : qsTr("LOCK UI")
             checkable: true
             checked: App.settings.lockUi
-            // Filled deep orange while locked, so it stands out from the other
-            // (teal and green) buttons.
+            // Highlighted while locked, so it stands out.
             highlighted: App.settings.lockUi
-            Material.accent: Theme.lockedButton
             font.bold: App.settings.lockUi
             onToggled: App.settings.lockUi = checked
         }
@@ -140,7 +132,7 @@ Pane {
             Layout.fillWidth: true
             visible: !App.settings.allowInputSimulation
             wrapMode: Text.WordWrap
-            color: Material.color(Material.Orange)
+            color: Theme.warningText
             text: qsTr("Input simulation is off: bindings are evaluated but no keys or clicks are sent. Turn it on in Settings.")
         }
 
@@ -148,7 +140,7 @@ Pane {
             Layout.fillWidth: true
             visible: App.statusMessage !== ""
             wrapMode: Text.WordWrap
-            color: Material.color(Material.Red)
+            color: Theme.errorText
             text: App.statusMessage
         }
 
@@ -193,13 +185,12 @@ Pane {
         }
     }
 
-    AppDialog {
+    Dialog {
         id: removeConfirm
         anchors.centerIn: Overlay.overlay
         modal: true
         title: qsTr("Remove profile")
         standardButtons: Dialog.Yes | Dialog.No
-        footer: AppDialogButtons {}
         Label {
             text: qsTr("Remove the selected profile and its bindings?")
         }

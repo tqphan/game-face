@@ -42,10 +42,7 @@ qt_add_qml_module(game-face
         qml/BlendshapesDialog.qml
         qml/CloseDialog.qml
         qml/Theme.qml
-        qml/AppButton.qml
         qml/GlyphButton.qml
-        qml/AppDialogButtons.qml
-        qml/AppDialog.qml
         qml/HeadMouseSettings.qml
         qml/HeadMouseAxisEditor.qml
     SOURCES

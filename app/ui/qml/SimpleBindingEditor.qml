@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // A simple binding: the threshold over the live level, the blendshape, and
@@ -121,7 +120,7 @@ ColumnLayout {
             from: 0
             to: 100
             value: root.liveValue
-            Material.accent: root.active ? Material.Green : Material.Grey
+            palette.accent: root.active ? Theme.activeText : Theme.inactiveLevel
         }
         Slider {
             id: thresholdSlider
@@ -139,8 +138,9 @@ ColumnLayout {
             value: root.threshold
             enabled: !root.locked
             onMoved: root.thresholdEdited(value)
-            // Only the thumb: the level bar underneath is the track.
-            background: Item {}
+            // Only the thumb: the level bar underneath is the track. Hidden
+            // rather than replaced, which native styles don't allow.
+            background.visible: false
             ToolTip.visible: pressed
             ToolTip.text: qsTr("Threshold: %1").arg(Math.round(value))
         }
@@ -238,7 +238,7 @@ ColumnLayout {
             hoverEnabled: !readOnly
             activeFocusOnPress: !readOnly
             selectByMouse: !readOnly
-            color: readOnly ? Material.hintTextColor : Material.foreground
+            color: readOnly ? palette.placeholderText : palette.text
             onEditingFinished: if (text !== root.action.text) root.actionEdited({ text: text })
         }
     }

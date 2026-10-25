@@ -93,7 +93,13 @@ int main(int argc, char** argv)
     QGuiApplication::setApplicationDisplayName("game-face");
     QGuiApplication::setApplicationVersion(GAME_FACE_VERSION);
     QGuiApplication::setWindowIcon(QIcon(":/game-face/icon.png"));
-    QQuickStyle::setStyle("Material");
+#ifdef Q_OS_WIN
+    // Elsewhere Qt's default is the platform's own style (macOS, or Fusion or
+    // the desktop's style on Linux). On Windows it's the older Windows style,
+    // which has no dark theme. QT_QUICK_CONTROLS_STYLE still overrides it.
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+        QQuickStyle::setStyle("FluentWinUI3");
+#endif
 
     // Options for running the app on recorded frames without a camera or
     // real input (docs/head-mouse-plan.md, 8.3).

@@ -7,7 +7,12 @@ class Setup : public QObject {
     Q_OBJECT
 
 public slots:
-    void applicationAvailable() { QQuickStyle::setStyle("Material"); }
+    void applicationAvailable()
+    {
+#ifdef Q_OS_WIN
+        QQuickStyle::setStyle("FluentWinUI3");
+#endif
+    }
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(head_mouse_qml, Setup)

@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 
 // A command such as keyboard.press(KEY_A), with its validation error below.
@@ -28,10 +27,9 @@ ColumnLayout {
         hoverEnabled: !readOnly
         activeFocusOnPress: !readOnly
         selectByMouse: !readOnly
-        // Material's color for disabled text, as on a locked ComboBox.
-        color: readOnly ? Material.hintTextColor : Material.foreground
+        // Dimmed, like the text of a locked ComboBox.
+        color: readOnly ? palette.placeholderText : palette.text
         font.family: "monospace"
-        Material.accent: root.error !== "" ? Material.Red : Material.Teal
         onEditingFinished: root.committed(text)
     }
     Label {
@@ -40,6 +38,6 @@ ColumnLayout {
         text: root.error
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.smallTextSize
-        color: Material.color(Material.Red)
+        color: Theme.errorText
     }
 }

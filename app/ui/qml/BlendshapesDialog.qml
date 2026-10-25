@@ -1,13 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import GameFace
 
 // Live scores (0..100) for all 52 blendshapes, in as many columns as fit, read
 // top to bottom so the list keeps MediaPipe's order down each column.
-AppDialog {
+Dialog {
     id: dialog
     anchors.centerIn: Overlay.overlay
     width: Overlay.overlay ? Overlay.overlay.width - 40 : 640
@@ -15,7 +14,6 @@ AppDialog {
     modal: true
     title: qsTr("Blendshapes")
     standardButtons: Dialog.Close
-    footer: AppDialogButtons {}
 
     // Widths that fit the longest name and a score of 100 at the current
     // text size.
@@ -69,6 +67,7 @@ AppDialog {
                 model: App.blendshapes
 
                 delegate: RowLayout {
+                    id: entry
                     required property string name
                     required property real value
                     width: (grid.width - grid.columnSpacing * (flick.columns - 1)) / flick.columns
@@ -76,30 +75,24 @@ AppDialog {
                     spacing: 12
 
                     Label {
+                        id: nameLabel
                         Layout.preferredWidth: flick.nameWidth
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
                         text: parent.name
                     }
-                    // Material's bar is a 4px line; this one thickens with the row.
-                    ProgressBar {
-                        id: bar
+                    // A bar that thickens with the row. Drawn rather than a
+                    // ProgressBar, which native styles don't let you restyle.
+                    Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.round(flick.rowHeight * 0.4)
-                        from: 0
-                        to: 100
-                        value: parent.value
-                        background: Rectangle {
+                        radius: height / 2
+                        color: Qt.alpha(nameLabel.palette.accent, 0.2)
+                        Rectangle {
+                            width: Math.max(0, Math.min(1, entry.value / 100)) * parent.width
+                            height: parent.height
                             radius: height / 2
-                            color: Qt.alpha(bar.Material.accentColor, 0.2)
-                        }
-                        contentItem: Item {
-                            Rectangle {
-                                width: bar.visualPosition * parent.width
-                                height: parent.height
-                                radius: height / 2
-                                color: bar.Material.accentColor
-                            }
+                            color: nameLabel.palette.accent
                         }
                     }
                     Label {

@@ -1,11 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Controls.Material
 import QtQuick.Layouts
 import GameFace
 
 // One binding. Edits are written straight to the model (`model.role = value`).
-Pane {
+Frame {
     id: card
 
     required property int index
@@ -36,7 +35,6 @@ Pane {
 
     readonly property bool locked: App.settings.lockUi
 
-    Material.elevation: 2
     padding: 14
     opacity: bindingEnabled ? 1 : 0.6
 
