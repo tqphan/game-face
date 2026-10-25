@@ -11,6 +11,9 @@ import QtQuick.Layouts
 // Edges line up to the pixel: the level bar spans the row of boxes below it,
 // the threshold thumb's center sits on its value on that bar, and boxes that
 // share a row are whole pixels wide and equal (the last takes what's left).
+// Every box has its share as its preferred width, the last one too: left to
+// its content (a long key name or error message), it would claim more and
+// squeeze the others.
 ColumnLayout {
     id: root
 
@@ -183,6 +186,7 @@ ColumnLayout {
         }
         ChoiceBox {
             objectName: "key"
+            Layout.preferredWidth: row.slot
             Layout.fillWidth: true
             locked: root.locked
             visible: root.kind === "holdKey" || root.kind === "tapKey"
@@ -192,6 +196,7 @@ ColumnLayout {
         }
         ChoiceBox {
             objectName: "button"
+            Layout.preferredWidth: row.slot
             Layout.fillWidth: true
             locked: root.locked
             visible: root.kind === "holdButton" || root.kind === "click" || root.kind === "doubleClick"
@@ -224,6 +229,7 @@ ColumnLayout {
         }
         TextField {
             objectName: "text"
+            Layout.preferredWidth: row.slot
             Layout.fillWidth: true
             visible: root.kind === "typeText"
             placeholderText: qsTr("Text to type")
@@ -247,8 +253,13 @@ ColumnLayout {
 
         CommandField {
             objectName: "startCommand"
+            // The text boxes line up; an error message hangs below.
+            Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: root.share(root.width, 2, commands.spacing)
-            label: qsTr("Start command")
+            // A layout itself, which fills by default; the stop field takes
+            // the pixel left over.
+            Layout.fillWidth: false
+            label: qsTr("Start command, e.g. keyboard.press(KEY_A)")
             text: root.startCommand
             error: root.startCommandError
             readOnly: root.locked
@@ -256,8 +267,10 @@ ColumnLayout {
         }
         CommandField {
             objectName: "stopCommand"
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: root.share(root.width, 2, commands.spacing)
             Layout.fillWidth: true
-            label: qsTr("Stop command")
+            label: qsTr("Stop command, e.g. keyboard.release(KEY_A)")
             text: root.stopCommand
             error: root.stopCommandError
             readOnly: root.locked

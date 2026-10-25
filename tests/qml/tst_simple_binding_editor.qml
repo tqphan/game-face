@@ -24,7 +24,9 @@ Item {
         SimpleBindingEditor {
             id: editor
             Layout.fillWidth: true
-            keys: [{ value: "KEY_A", text: "A" }, { value: "KEY_SPACE", text: "Space" }]
+            // One name longer than a third of the row, to be squeezed.
+            keys: [{ value: "KEY_A", text: "A" }, { value: "KEY_SPACE", text: "Space" },
+                   { value: "KEY_102ND", text: "Extra backslash (ISO keyboards), a name far wider than a third" }]
             buttons: [{ value: "BTN_LEFT", text: "Left" }, { value: "BTN_RIGHT", text: "Right" }]
             blendshapes: ["jawOpen", "mouthSmileLeft"]
             blendshape: "jawOpen"
@@ -143,8 +145,9 @@ Item {
 
         // Boxes on one row: whole pixels, `gap` apart, equal except the last,
         // which takes the 0 to count - 1 pixels left over, and flush with
-        // both edges.
-        function checkRow(items, gap) {
+        // both edges. `extra` is a last box that isn't one of the equal ones
+        // (the scroll amount): it just ends the row.
+        function checkRow(items, gap, extra) {
             let left = 0
             for (let i = 0; i < items.length; ++i) {
                 const b = box(items[i])
@@ -156,20 +159,23 @@ Item {
             }
             const last = box(items[items.length - 1])
             compare(last.right, editor.width, "flush right")
+            if (!extra) {
+                const over = last.width - box(items[0]).width
+                verify(over >= 0 && over < items.length,
+                       items[items.length - 1].objectName + " is " + over + " px wider")
+            }
         }
 
         function test_pixelAlignment() {
             const shape = child("blendshape"), kind = child("kind")
             waitForRendering(editor)
             checkRow([shape, kind, child("key")], 8)
-            const extra = box(child("key")).width - box(shape).width
-            verify(extra >= 0 && extra <= 2, "key absorbs " + extra)
 
             // Scroll: three equal boxes, then the amount.
             editor.action = { kind: "scroll", key: "KEY_A", button: "BTN_LEFT",
                               direction: "up", amount: 1, text: "" }
             waitForRendering(editor)
-            checkRow([shape, kind, child("direction"), child("amount")], 8)
+            checkRow([shape, kind, child("direction"), child("amount")], 8, true)
             compare(box(child("direction")).width, box(shape).width)
 
             // Halves, with the commands on a line of their own.
@@ -177,7 +183,20 @@ Item {
             waitForRendering(editor)
             checkRow([shape, kind], 8)
             checkRow([child("startCommand"), child("stopCommand")], 8)
-            verify(box(kind).width - box(shape).width <= 1)
+
+            // However long the error messages are.
+            editor.startCommandError = "unknown key 'KEY_NOPE' (expected a name like KEY_A)"
+            editor.stopCommandError = "method 'keyboard.hold' is not allowed; " + "and a very long reason. ".repeat(12)
+            waitForRendering(editor)
+            checkRow([child("startCommand"), child("stopCommand")], 8)
+            // The text boxes stay level, with or without a message under one.
+            const fieldTop = (name) => findChild(child(name), "field").mapToItem(editor, 0, 0).y
+            compare(fieldTop("stopCommand"), fieldTop("startCommand"))
+            editor.startCommandError = ""
+            waitForRendering(editor)
+            compare(fieldTop("stopCommand"), fieldTop("startCommand"))
+            editor.startCommandError = ""
+            editor.stopCommandError = ""
         }
 
         // The level bar spans the boxes, and the thumb's center sits on the

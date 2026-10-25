@@ -7,6 +7,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
 
+    // The placeholder, with an example, e.g. "Command, e.g. keyboard.tap(KEY_A)".
     property string label
     property alias text: field.text
     property string error
@@ -18,6 +19,7 @@ ColumnLayout {
 
     TextField {
         id: field
+        objectName: "field"
         Layout.fillWidth: true
         placeholderText: root.label
         readOnly: root.readOnly
@@ -31,8 +33,6 @@ ColumnLayout {
         font.family: "monospace"
         Material.accent: root.error !== "" ? Material.Red : Material.Teal
         onEditingFinished: root.committed(text)
-        ToolTip.visible: hovered && text === ""
-        ToolTip.text: qsTr("e.g. keyboard.press(KEY_A), mouse.click(BTN_LEFT)")
     }
     Label {
         Layout.fillWidth: true

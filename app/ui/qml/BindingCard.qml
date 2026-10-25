@@ -137,6 +137,7 @@ Pane {
 
             TriggerEditor {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 title: qsTr("Start")
                 active: card.startActive && App.tracking
@@ -152,6 +153,7 @@ Pane {
             }
             TriggerEditor {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 title: qsTr("Stop")
                 active: card.stopActive && App.tracking

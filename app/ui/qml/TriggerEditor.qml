@@ -21,8 +21,12 @@ Frame {
     signal commandCommitted(string value)
     signal debounceMoved(real value)
 
+    // From the top: the frame may be taller than this, to match the one
+    // beside it.
     ColumnLayout {
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         spacing: 6
 
         Label {
@@ -56,7 +60,9 @@ Frame {
 
         CommandField {
             Layout.fillWidth: true
-            label: qsTr("Command")
+            // 16 below the expression, as between rows in a simple binding.
+            Layout.topMargin: 10
+            label: qsTr("Command, e.g. keyboard.tap(KEY_A)")
             text: editor.command
             error: editor.commandError
             readOnly: editor.locked
