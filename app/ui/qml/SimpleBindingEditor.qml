@@ -120,7 +120,10 @@ ColumnLayout {
             from: 0
             to: 100
             value: root.liveValue
-            palette.accent: root.active ? Theme.activeText : Theme.inactiveLevel
+            // Green while firing; otherwise the system accent, like the
+            // Blendshapes dialog, or gray while the UI is locked.
+            palette.accent: root.active ? Theme.activeText
+                          : root.locked ? Theme.lockedLevel : root.palette.accent
         }
         Slider {
             id: thresholdSlider

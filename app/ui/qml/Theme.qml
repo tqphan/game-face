@@ -19,6 +19,6 @@ QtObject {
     readonly property color errorText: dark ? "#ff99a4" : "#c42b1c"
     readonly property color warningText: dark ? "#fce100" : "#9d5d00"
     readonly property color activeText: dark ? "#6ccb5f" : "#0f7b0f"
-    // The level bar of a simple binding that isn't firing.
-    readonly property color inactiveLevel: "#8a8a8a"
+    // The level bar of a simple binding that isn't firing, while the UI is locked.
+    readonly property color lockedLevel: "#8a8a8a"
 }
