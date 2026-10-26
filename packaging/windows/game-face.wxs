@@ -4,7 +4,7 @@
 
     wix build -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext
               -d Version=0.1.0 -d DistDir=<install prefix> -d CertFile=<.cer>
-              -d CertThumbprint=<SHA-1>
+              -d CertThumbprint=<SHA-1> -d UnsignedExe=<game-face.exe without uiAccess>
               -o game-face-windows.msi game-face.wxs
 
   release.yml then signs the .msi with packaging/windows/sign.ps1.
@@ -12,9 +12,12 @@
   game-face always goes under Program Files: the release exe sets uiAccess="true",
   and Windows only starts such an exe from a secure location once its signing
   certificate is in the machine's Trusted Root store (packaging/signing/README.md).
+  Users who don't trust the certificate get UnsignedExe instead: the same exe, unsigned
+  and without uiAccess, so it can't send input to programs running as administrator.
 
   Properties (for msiexec /qn): TRUSTCERT=1 (default; TRUSTCERT="" skips trusting the
-  certificate), DESKTOPSHORTCUT=1 (off by default).
+  certificate and installs the unsigned exe, unless the machine already trusts it),
+  DESKTOPSHORTCUT=1 (off by default).
 -->
 <?ifndef Version?>
   <?error Pass -d Version=x.y.z?>
@@ -28,9 +31,15 @@
 <?ifndef CertThumbprint?>
   <?error Pass -d CertThumbprint=<SHA-1 thumbprint of that certificate>?>
 <?endif?>
+<?ifndef UnsignedExe?>
+  <?error Pass -d UnsignedExe=<game-face.exe without the uiAccess manifest>?>
+<?endif?>
 
 <?define CertName = "game-face self-signed"?>
 <?define Exe = "[INSTALLFOLDER]bin\game-face.exe"?>
+<!-- The signed exe can start if setup trusts the certificate, or if the machine already
+     trusts it other than through an earlier install, whose certificate upgrading removes. -->
+<?define SignedExeCondition = "TRUSTCERT OR (CERTINROOT AND NOT CERTADDEDBYSETUP)"?>
 
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
@@ -52,13 +61,33 @@
             Message="An older game-face is installed. Uninstall it from Settings &gt; Apps first, then run this installer again." />
 
     <Property Id="TRUSTCERT" Value="1" />
+    <Property Id="CERTINROOT">
+      <RegistrySearch Root="HKLM" Bitness="always64" Type="raw" Name="Blob"
+                      Key="SOFTWARE\Microsoft\SystemCertificates\ROOT\Certificates\$(CertThumbprint)" />
+      <RegistrySearch Root="HKLM" Bitness="always64" Type="raw" Name="Blob"
+                      Key="SOFTWARE\Policies\Microsoft\SystemCertificates\Root\Certificates\$(CertThumbprint)" />
+    </Property>
+    <Property Id="CERTADDEDBYSETUP">
+      <RegistrySearch Root="HKLM" Bitness="always64" Type="raw" Key="Software\game-face\Installer" Name="TrustedCert" />
+    </Property>
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="game-face" />
     </StandardDirectory>
 
     <Feature Id="Main" Title="game-face" AllowAbsent="no">
-      <Files Directory="INSTALLFOLDER" Include="$(DistDir)\**" />
+      <Files Directory="INSTALLFOLDER" Include="$(DistDir)\**">
+        <Exclude Files="$(DistDir)\bin\game-face.exe" />
+      </Files>
+
+      <!-- One of the two exes, at the same path. Fixed GUIDs: generated ones would come
+           from that path and clash. -->
+      <Component Id="SignedExe" Directory="INSTALLFOLDER" Subdirectory="bin" Condition="$(SignedExeCondition)" Guid="5B3E9A27-61D4-4C8F-A0B2-7E1F3C6D9A45">
+        <File Id="SignedExe" ShortName="gameface.exe" Source="$(DistDir)\bin\game-face.exe" />
+      </Component>
+      <Component Id="UnsignedExe" Directory="INSTALLFOLDER" Subdirectory="bin" Condition="NOT ($(SignedExeCondition))" Guid="C84D2F61-9E07-4B3A-8D5C-1A6F0E2B7D93">
+        <File Id="UnsignedExe" Source="$(UnsignedExe)" Name="game-face.exe" ShortName="gameface.exe" />
+      </Component>
 
       <Component Directory="INSTALLFOLDER">
         <File Source="$(CertFile)" Name="game-face-codesign.cer" />
@@ -131,12 +160,16 @@
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
         <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Code-signing certificate" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Why game-face needs to trust its certificate" />
-        <Control Id="Explanation" Type="Text" X="20" Y="52" Width="330" Height="112" NoPrefix="yes"
+        <Control Id="Explanation" Type="Text" X="20" Y="52" Width="330" Height="110" NoPrefix="yes"
                  Text="game-face sends key presses and mouse input to other programs, including programs running as administrator. Windows only allows that for an app installed in Program Files whose signature it trusts.&#13;&#10;&#13;&#10;game-face is signed with its own self-signed certificate, &quot;$(CertName)&quot;, not one bought from a certificate authority, so Windows doesn't trust it on its own. Setup can add it to this computer's Trusted Root Certification Authorities store; uninstalling game-face removes it again.&#13;&#10;&#13;&#10;A trusted root certificate is trusted for everything it signs, so only trust it if you trust the game-face project." />
-        <Control Id="TrustCheckBox" Type="CheckBox" X="20" Y="168" Width="330" Height="17" Property="TRUSTCERT" CheckBoxValue="1"
-                 Text="Trust the &quot;$(CertName)&quot; certificate (required: game-face won't start without it)" />
-        <Control Id="UntrustedWarning" Type="Text" X="36" Y="186" Width="314" Height="26" NoPrefix="yes" HideCondition="TRUSTCERT" ShowCondition="NOT TRUSTCERT"
-                 Text="Windows will refuse to start game-face, with an error such as &quot;A referral was returned from the server&quot;. Skip this only if this computer already trusts the certificate." />
+        <Control Id="TrustCheckBox" Type="CheckBox" X="20" Y="164" Width="330" Height="17" Property="TRUSTCERT" CheckBoxValue="1"
+                 Text="Trust the &quot;$(CertName)&quot; certificate (recommended)" />
+        <Control Id="UntrustedWarning" Type="Text" X="36" Y="181" Width="314" Height="32" NoPrefix="yes"
+                 HideCondition="$(SignedExeCondition)" ShowCondition="NOT ($(SignedExeCondition))"
+                 Text="Setup will install an unsigned copy of game-face instead. It works the same, except that it can't send input to programs running as administrator." />
+        <Control Id="AlreadyTrustedNote" Type="Text" X="36" Y="181" Width="314" Height="32" NoPrefix="yes"
+                 HideCondition="TRUSTCERT OR NOT CERTINROOT OR CERTADDEDBYSETUP" ShowCondition="NOT TRUSTCERT AND CERTINROOT AND NOT CERTADDEDBYSETUP"
+                 Text="This computer already trusts the certificate, so setup will install the signed game-face anyway." />
         <Control Id="DesktopCheckBox" Type="CheckBox" X="20" Y="214" Width="330" Height="17" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />

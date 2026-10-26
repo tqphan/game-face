@@ -3,7 +3,8 @@ name: Release
 # Release builds only. Every build here is signed with the project's self-signed
 # certificate ("game-face self-signed", a password-protected PFX), and the Windows
 # exe carries the uiAccess manifest. On Windows the exe and the MSI installer are
-# both signed. Development builds never go through this workflow.
+# both signed; the MSI also holds an unsigned copy without uiAccess, for users who
+# don't trust the certificate. Development builds never go through this workflow.
 #
 # Requires repository secrets (see packaging/signing/README.md):
 #   SIGNING_CERT_PFX_BASE64, SIGNING_CERT_PASSWORD
@@ -89,6 +90,30 @@ jobs:
             throw 'Release manifest must set uiAccess="true" (see cmake/WindowsUiAccess.cmake).'
           }
 
+      # For users who don't trust the certificate: the same exe with uiAccess="false",
+      # which Windows starts unsigned. The installer puts it in place of the signed one.
+      # Copied before signing, so it stays unsigned.
+      - name: Make unsigned copy
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'unsigned'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $exe = Join-Path $dir 'game-face.exe'
+          Copy-Item dist\bin\game-face.exe $exe
+          $manifest = Join-Path $dir 'game-face.manifest'
+          (Get-Content (Join-Path $env:RUNNER_TEMP 'embedded.manifest') -Raw) -replace 'uiAccess=["'']true["'']', 'uiAccess="false"' |
+            Set-Content -Encoding utf8 $manifest
+          mt.exe -nologo -manifest $manifest "-outputresource:$exe;#1"
+          if ($LASTEXITCODE) { throw 'Could not replace the manifest of the unsigned copy.' }
+          $check = Join-Path $dir 'embedded.manifest'
+          mt.exe -nologo "-inputresource:$exe;#1" "-out:$check"
+          if ($LASTEXITCODE) { throw 'Could not extract the manifest of the unsigned copy.' }
+          Get-Content $check
+          if (-not (Select-String -Path $check -Pattern 'uiAccess=["'']false["'']' -Quiet)) {
+            throw 'The unsigned copy must set uiAccess="false".'
+          }
+          "UNSIGNED_EXE=$exe" >> $env:GITHUB_ENV
+
       - name: Sign executable
         shell: pwsh
         env:
@@ -122,6 +147,7 @@ jobs:
           & $wix build -arch x64 -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
             -d "Version=$version" -d "DistDir=$ws\dist" `
             -d "CertFile=$ws\game-face-codesign.cer" -d "CertThumbprint=$env:CERT_THUMBPRINT" `
+            -d "UnsignedExe=$env:UNSIGNED_EXE" `
             -o game-face-windows.msi packaging\windows\game-face.wxs
           if ($LASTEXITCODE) { throw 'wix build failed.' }
 
