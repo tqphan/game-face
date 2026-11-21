@@ -254,7 +254,7 @@ void LabWindow::cameraFrame(const QVideoFrame& video)
     busy_ = true;
     // Not mirrored: on a mirrored image the "left" landmarks land on the
     // subject's right.
-    process(video.toImage(), nullptr);
+    process(video.toImage(), nullptr, true);
     busy_ = false;
 }
 
@@ -268,7 +268,7 @@ void LabWindow::setReferenceFromCurrent()
     status_->setText(tr("Reference set"));
 }
 
-void LabWindow::process(const QImage& image, const std::array<bool, kRegionCount>* truth)
+void LabWindow::process(const QImage& image, const std::array<bool, kRegionCount>* truth, bool live)
 {
     QString error;
     QElapsedTimer total;
@@ -278,7 +278,33 @@ void LabWindow::process(const QImage& image, const std::array<bool, kRegionCount
     scores_.clear();
     overlays_.clear();
     QString timing;
-    if (frame_) {
+    if (frame_ && live) {
+        // Live: only the gate (the segmenter runs only when something
+        // changed, about once a second otherwise). Its last judgement fills
+        // the seg column; the others stay empty.
+        if (!gate_) {
+            gate_ = std::make_unique<OcclusionGate>(lab_->seg.get());
+            live_clock_.start();
+        }
+        QElapsedTimer t;
+        t.start();
+        gate_->update(*frame_, live_clock_.elapsed());
+        const double ms = double(t.nsecsElapsed()) / 1e6;
+        for (Method* m : lab_->methods()) {
+            Scores s;
+            s.fill(kNoScore);
+            if (m == lab_->seg.get())
+                for (int r = 0; r < kRegionCount; ++r)
+                    s[static_cast<std::size_t>(r)] = gate_->covered()[static_cast<std::size_t>(r)] ? 0.0 : 1.0;
+            scores_.push_back(s);
+            overlays_.push_back(m == lab_->seg.get() ? m->overlay() : QImage());
+        }
+        const double seconds = std::max(1.0, live_clock_.elapsed() / 1000.0);
+        status_->setText(QStringLiteral("gate %1 ms%2, segmenter %3 runs/s; seg column: 0 covered, 1 visible")
+                             .arg(ms, 0, 'f', 1)
+                             .arg(gate_->judgedThisFrame() ? QStringLiteral(" (judged)") : QString())
+                             .arg(gate_->judgements() / seconds, 0, 'f', 2));
+    } else if (frame_) {
         for (Method* m : lab_->methods()) {
             QElapsedTimer t;
             t.start();

@@ -1,7 +1,10 @@
 #include "methods.h"
 
+#include <QPainter>
+
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace occlusion {
 
@@ -131,7 +134,110 @@ std::optional<WorkFrame> makeWorkFrame(const QImage& rgb, const game_face::FaceF
     for (int r = 0; r < kRegionCount; ++r)
         f.regions[static_cast<std::size_t>(r)] = buildRegion(r, f.points, size);
     f.cheeks = cheekPixels(f.points, size);
+    for (const auto& b : face.blendshapes)
+        f.blendshapes[b.name] = b.score;
+    f.source = rgb;
     return f;
+}
+
+QImage perturb(const QImage& image, const Perturbation& p)
+{
+    QImage out(image.size(), QImage::Format_RGB888);
+    out.fill(Qt::black);
+    QPainter painter(&out);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    const double w = image.width(), h = image.height();
+    painter.translate(w / 2 + p.shift * w, h / 2 + p.shift * w);
+    painter.rotate(p.angle);
+    const double s = 1.0 / (1.0 - 2.0 * p.zoom);
+    painter.scale(s, s);
+    painter.translate(-w / 2, -h / 2);
+    painter.drawImage(0, 0, image);
+    painter.end();
+    return out;
+}
+
+QImage cameraFrame(const QImage& image, std::uint32_t& seed)
+{
+    auto next = [&] {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 8;
+    };
+    const double dx = (int(next() % 1401) - 700) / 1000.0;
+    const double dy = (int(next() % 1401) - 700) / 1000.0;
+    const double angle = (int(next() % 601) - 300) / 1000.0;
+    QImage frame(image.size(), QImage::Format_RGB888);
+    frame.fill(Qt::black);
+    {
+        QPainter p(&frame);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.translate(image.width() / 2.0 + dx, image.height() / 2.0 + dy);
+        p.rotate(angle);
+        p.translate(-image.width() / 2.0, -image.height() / 2.0);
+        p.drawImage(0, 0, image);
+    }
+    for (int y = 0; y < frame.height(); ++y) {
+        uchar* line = frame.scanLine(y);
+        for (int x = 0; x < frame.width() * 3; ++x)
+            line[x] = static_cast<uchar>(std::clamp(int(line[x]) + int(next() % 9) - 4, 0, 255));
+    }
+    return frame;
+}
+
+std::vector<int> blendshapeRegions(const std::string& name)
+{
+    auto starts = [&](const char* s) { return name.rfind(s, 0) == 0; };
+    auto ends = [&](const char* s) {
+        const std::size_t n = std::strlen(s);
+        return name.size() >= n && name.compare(name.size() - n, n, s) == 0;
+    };
+    if (starts("brow")) {
+        if (ends("Left"))
+            return {BrowLeft};
+        if (ends("Right"))
+            return {BrowRight};
+        return {BrowLeft, BrowRight};
+    }
+    if (starts("eye"))
+        return {ends("Left") ? EyeLeft : EyeRight};
+    if (starts("mouth") || starts("jaw") || name == "cheekPuff")
+        return {Mouth};
+    return {};
+}
+
+// ------------------------------------------------------------------ consistency
+
+Scores ConsistencyMethod::score(const WorkFrame& frame)
+{
+    Scores out;
+    out.fill(kNoScore);
+    changes_.clear();
+    std::array<double, kRegionCount> worst{};
+    int runs = 0;
+    for (const Perturbation& p : perturbations_) {
+        // The whole frame: perturbing only the face crop changes the
+        // blendshapes even when nothing covers the face.
+        const QImage img = perturb(frame.source, p);
+        auto face = tracker_->detect({img.constBits(), img.width(), img.height(), static_cast<int>(img.bytesPerLine())}, 0);
+        if (!face || !face->face_found)
+            continue;
+        ++runs;
+        for (const auto& b : face->blendshapes) {
+            const auto base = frame.blendshapes.find(b.name);
+            if (base == frame.blendshapes.end())
+                continue;
+            const float d = std::abs(b.score - base->second);
+            float& c = changes_[b.name];
+            c = std::max(c, d);
+            for (int r : blendshapeRegions(b.name))
+                worst[static_cast<std::size_t>(r)] = std::max(worst[static_cast<std::size_t>(r)], double(d));
+        }
+    }
+    if (runs == 0)
+        return out;
+    for (int r = 0; r < kRegionCount; ++r)
+        out[static_cast<std::size_t>(r)] = std::clamp(1.0 - worst[static_cast<std::size_t>(r)] / kScale, 0.0, 1.0);
+    return out;
 }
 
 // ------------------------------------------------------------------ skin
@@ -197,6 +303,39 @@ Scores SegmenterMethod::score(const WorkFrame& frame)
             sum += overlay_.constScanLine(p.y())[p.x()];
         out[static_cast<std::size_t>(r)] = sum / (255.0 * double(px.size()));
     }
+
+    if (zoom_mouth_ && !frame.source.isNull()) {
+        // The mouth's pixels in the full frame, then a square crop 2.5 times
+        // the mouth's size around them.
+        const auto& px = frame.regions[Mouth].pixels;
+        const QRect aligned = frame.crop.toAlignedRect();
+        const double k = double(aligned.width()) / kWorkSize;
+        std::vector<QPointF> src;
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const QPoint& p : px) {
+            const QPointF s(aligned.left() + (p.x() + 0.5) * k, aligned.top() + (p.y() + 0.5) * k);
+            src.push_back(s);
+            x0 = std::min(x0, s.x());
+            x1 = std::max(x1, s.x());
+            y0 = std::min(y0, s.y());
+            y1 = std::max(y1, s.y());
+        }
+        if (!src.empty()) {
+            const double side = 2.5 * std::max(x1 - x0, y1 - y0);
+            const QRect box = QRectF((x0 + x1 - side) / 2, (y0 + y1 - side) / 2, side, side).toAlignedRect();
+            const QImage crop = frame.source.copy(box).scaled(256, 256, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            std::vector<QImage> masks;
+            if (segmenter_->segment(crop, &masks, &error_)) {
+                double sum = 0;
+                for (const QPointF& s : src) {
+                    const int mx = std::clamp(int((s.x() - box.left()) * 256.0 / box.width()), 0, 255);
+                    const int my = std::clamp(int((s.y() - box.top()) * 256.0 / box.height()), 0, 255);
+                    sum += masks[SegFaceSkin].constScanLine(my)[mx];
+                }
+                out[Mouth] = std::min(out[Mouth], sum / (255.0 * double(src.size())));
+            }
+        }
+    }
     return out;
 }
 
@@ -213,6 +352,74 @@ QImage smallImage(const QImage& img)
 
 } // namespace
 
+QImage halfSize(const QImage& image)
+{
+    return smallImage(image);
+}
+
+double regionSimilarity(const WorkFrame& reference, const QImage& reference_small, const WorkFrame& frame,
+                        const QImage& frame_small, int region, QImage* overlay)
+{
+    const auto& outline = regionOutline(region);
+    std::vector<QPointF> from, to;
+    for (int i : outline) {
+        from.push_back(reference.points[static_cast<std::size_t>(i)]);
+        to.push_back(frame.points[static_cast<std::size_t>(i)]);
+    }
+    const auto a = fitAffine(from, to);
+
+    std::vector<Ycc> ref, cur;
+    std::vector<QPoint> where;
+    for (const QPoint& p : reference.regions[static_cast<std::size_t>(region)].pixels) {
+        const double cx = a[0] * p.x() + a[1] * p.y() + a[2];
+        const double cy = a[3] * p.x() + a[4] * p.y() + a[5];
+        Ycc rv, cv;
+        if (!sampleYcc(reference_small, p.x() / 2.0, p.y() / 2.0, &rv) || !sampleYcc(frame_small, cx / 2.0, cy / 2.0, &cv))
+            continue;
+        ref.push_back(rv);
+        cur.push_back(cv);
+        where.emplace_back(static_cast<int>(cx), static_cast<int>(cy));
+    }
+    if (ref.size() < 20)
+        return kNoScore;
+
+    const double n = double(ref.size());
+    double mr = 0, mc = 0;
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+        mr += ref[i].y;
+        mc += cur[i].y;
+    }
+    mr /= n;
+    mc /= n;
+    double sxy = 0, sxx = 0, syy = 0, chroma = 0;
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+        const double dr = ref[i].y - mr, dc = cur[i].y - mc;
+        sxy += dr * dc;
+        sxx += dr * dr;
+        syy += dc * dc;
+        chroma += std::hypot(ref[i].cr - cur[i].cr, ref[i].cb - cur[i].cb);
+    }
+    // A variance floor keeps flat regions from correlating on noise.
+    const double floor = n * 4.0;
+    const double ncc = sxy / std::sqrt(std::max(sxx, floor) * std::max(syy, floor));
+    chroma /= n;
+
+    if (overlay) {
+        // Dark where the aligned pixel differs from the reference.
+        const double gain = std::sqrt(syy > 0 ? sxx / syy : 1.0);
+        for (std::size_t i = 0; i < ref.size(); ++i) {
+            const QPoint& q = where[i];
+            if (!overlay->rect().contains(q))
+                continue;
+            const double dy = std::abs((cur[i].y - mc) * gain - (ref[i].y - mr));
+            const double dc = std::hypot(ref[i].cr - cur[i].cr, ref[i].cb - cur[i].cb);
+            const int v = std::clamp(255 - static_cast<int>(dy * 3 + dc * 4), 0, 255);
+            overlay->scanLine(q.y())[q.x()] = static_cast<uchar>(v);
+        }
+    }
+    return std::max(0.0, ncc) * std::exp(-chroma / 12.0);
+}
+
 void ReferenceMethod::setReference(const WorkFrame& frame)
 {
     reference_ = frame;
@@ -228,65 +435,8 @@ Scores ReferenceMethod::score(const WorkFrame& frame)
     if (!reference_)
         return out;
     const QImage small = smallImage(frame.image);
-
-    for (int r = 0; r < kRegionCount; ++r) {
-        const auto& outline = regionOutline(r);
-        std::vector<QPointF> from, to;
-        for (int i : outline) {
-            from.push_back(reference_->points[static_cast<std::size_t>(i)]);
-            to.push_back(frame.points[static_cast<std::size_t>(i)]);
-        }
-        const auto a = fitAffine(from, to);
-
-        std::vector<Ycc> ref, cur;
-        std::vector<QPoint> where;
-        for (const QPoint& p : reference_->regions[static_cast<std::size_t>(r)].pixels) {
-            const double cx = a[0] * p.x() + a[1] * p.y() + a[2];
-            const double cy = a[3] * p.x() + a[4] * p.y() + a[5];
-            Ycc rv, cv;
-            if (!sampleYcc(reference_small_, p.x() / 2.0, p.y() / 2.0, &rv) || !sampleYcc(small, cx / 2.0, cy / 2.0, &cv))
-                continue;
-            ref.push_back(rv);
-            cur.push_back(cv);
-            where.emplace_back(static_cast<int>(cx), static_cast<int>(cy));
-        }
-        if (ref.size() < 20)
-            continue;
-
-        const double n = double(ref.size());
-        double mr = 0, mc = 0;
-        for (std::size_t i = 0; i < ref.size(); ++i) {
-            mr += ref[i].y;
-            mc += cur[i].y;
-        }
-        mr /= n;
-        mc /= n;
-        double sxy = 0, sxx = 0, syy = 0, chroma = 0;
-        for (std::size_t i = 0; i < ref.size(); ++i) {
-            const double dr = ref[i].y - mr, dc = cur[i].y - mc;
-            sxy += dr * dc;
-            sxx += dr * dr;
-            syy += dc * dc;
-            chroma += std::hypot(ref[i].cr - cur[i].cr, ref[i].cb - cur[i].cb);
-        }
-        // A variance floor keeps flat regions from correlating on noise.
-        const double floor = n * 4.0;
-        const double ncc = sxy / std::sqrt(std::max(sxx, floor) * std::max(syy, floor));
-        chroma /= n;
-        out[static_cast<std::size_t>(r)] = std::max(0.0, ncc) * std::exp(-chroma / 12.0);
-
-        // Overlay: dark where the aligned pixel differs from the reference.
-        const double gain = std::sqrt(syy > 0 ? sxx / syy : 1.0);
-        for (std::size_t i = 0; i < ref.size(); ++i) {
-            const QPoint& q = where[i];
-            if (!overlay_.rect().contains(q))
-                continue;
-            const double dy = std::abs((cur[i].y - mc) * gain - (ref[i].y - mr));
-            const double dc = std::hypot(ref[i].cr - cur[i].cr, ref[i].cb - cur[i].cb);
-            const int v = std::clamp(255 - static_cast<int>(dy * 3 + dc * 4), 0, 255);
-            overlay_.scanLine(q.y())[q.x()] = static_cast<uchar>(v);
-        }
-    }
+    for (int r = 0; r < kRegionCount; ++r)
+        out[static_cast<std::size_t>(r)] = regionSimilarity(*reference_, reference_small_, frame, small, r, &overlay_);
     return out;
 }
 

@@ -15,8 +15,11 @@
 #include <QString>
 
 #include <array>
+#include <cstdint>
 #include <limits>
+#include <map>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace occlusion {
@@ -31,7 +34,36 @@ struct WorkFrame {
     std::array<RegionMask, kRegionCount> regions;
     std::vector<QPoint> cheeks;
     QRectF crop;                  // the crop, in source image pixels
+    std::map<std::string, float> blendshapes;  // from the full frame
+    QImage source;                             // the full frame, RGB888
 };
+
+// A small change to a frame for the self-consistency check.
+struct Perturbation {
+    const char* name;
+    double angle = 0;  // degrees, about the centre
+    double shift = 0;  // fraction of the width, right and down
+    double zoom = 0;   // fraction cropped from each side, then scaled back up
+};
+QImage perturb(const QImage& image, const Perturbation& p);
+
+// One frame of a simulated clip of a still face: sensor noise (uniform +-4)
+// and sub-pixel head motion (+-0.7 px, +-0.3 degrees). seed advances.
+QImage cameraFrame(const QImage& image, std::uint32_t& seed);
+
+// The image at half size (blurs away noise and small misalignment).
+QImage halfSize(const QImage& image);
+
+// How alike one region looks in two frames (0..1): the region is aligned by
+// an affine fit of its landmarks, then compared by luminance correlation times
+// chroma similarity. *_small are halfSize() of the frames' images. NaN if the
+// region has too few pixels. overlay (optional): darkened where they differ.
+double regionSimilarity(const struct WorkFrame& reference, const QImage& reference_small, const struct WorkFrame& frame,
+                        const QImage& frame_small, int region, QImage* overlay = nullptr);
+
+// Which region a blendshape belongs to (-1: none). Left/Right are the
+// subject's, as for the regions; browInnerUp counts for both brows.
+std::vector<int> blendshapeRegions(const std::string& name);
 
 std::optional<WorkFrame> makeWorkFrame(const QImage& rgb, const game_face::FaceFrame& face);
 
@@ -66,8 +98,11 @@ private:
 // (rather than hair, body skin such as a hand, clothes or accessories)?
 class SegmenterMethod : public Method {
 public:
-    explicit SegmenterMethod(Segmenter* segmenter) : segmenter_(segmenter) {}
-    QString name() const override { return QStringLiteral("seg"); }
+    // zoom_mouth: also segment a close crop of the mouth from the full frame
+    // (a second run) and score the mouth from that, for thin objects.
+    explicit SegmenterMethod(Segmenter* segmenter, bool zoom_mouth = false)
+        : segmenter_(segmenter), zoom_mouth_(zoom_mouth) {}
+    QString name() const override { return zoom_mouth_ ? QStringLiteral("segz") : QStringLiteral("seg"); }
     double defaultThreshold() const override { return 0.5; }
     Scores score(const WorkFrame& frame) override;
     QImage overlay() const override { return overlay_; }
@@ -76,6 +111,7 @@ public:
 
 private:
     Segmenter* segmenter_;
+    bool zoom_mouth_;
     std::vector<QImage> masks_;
     QImage overlay_;
     QString error_;
@@ -98,6 +134,27 @@ private:
     std::optional<WorkFrame> reference_;
     QImage reference_small_;
     QImage overlay_;
+};
+
+// Runs the landmarker again on perturbed copies of the face crop and scores
+// each region by how far its blendshapes move from the full frame's values:
+// a visible region is read from the pixels and stays put, a covered one is
+// guessed and the guess moves. Score: 1 - (largest change / kScale), clamped.
+class ConsistencyMethod : public Method {
+public:
+    static constexpr double kScale = 0.2;
+    ConsistencyMethod(game_face::FaceTracker* tracker, std::vector<Perturbation> perturbations)
+        : tracker_(tracker), perturbations_(std::move(perturbations)) {}
+    QString name() const override { return QStringLiteral("cons"); }
+    double defaultThreshold() const override { return 0.7; }
+    Scores score(const WorkFrame& frame) override;
+    // The largest change of each blendshape in the last score().
+    const std::map<std::string, float>& changes() const { return changes_; }
+
+private:
+    game_face::FaceTracker* tracker_;
+    std::vector<Perturbation> perturbations_;
+    std::map<std::string, float> changes_;
 };
 
 } // namespace occlusion

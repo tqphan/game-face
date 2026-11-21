@@ -17,13 +17,15 @@ namespace occlusion {
 
 // The face tracker, the segmenter and the methods.
 struct Lab {
-    std::unique_ptr<game_face::FaceTracker> tracker;  // image mode
+    std::unique_ptr<game_face::FaceTracker> tracker;        // image mode
+    std::unique_ptr<game_face::FaceTracker> video_tracker;  // video mode, for simulated clips
     std::unique_ptr<Segmenter> segmenter;
     SkinColourMethod skin;
     std::unique_ptr<SegmenterMethod> seg;
     ReferenceMethod ref;
+    std::unique_ptr<ConsistencyMethod> cons;
 
-    std::vector<Method*> methods() { return {&skin, seg.get(), &ref}; }
+    std::vector<Method*> methods() { return {&skin, seg.get(), &ref, cons.get()}; }
 
     // Looks for libmediapipe and the models next to the program unless given.
     static std::unique_ptr<Lab> create(QString* error, const QString& library = {},

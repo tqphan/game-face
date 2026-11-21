@@ -16,6 +16,14 @@
         "turned": [],
         "dim": [],
         "hair_eye": ["eye.right", "brow.right"],
-        "hand_brows": ["brow.left", "brow.right"]
+        "hand_brows": ["brow.left", "brow.right"],
+        "finger_brow": {"covered": ["brow.right"], "unsure": ["eye.right"]},
+        "headset": ["mouth"],
+        "pen": ["mouth"],
+        "fingers_lips": ["mouth"],
+        "chin_fist": ["mouth"],
+        "phone_eye": {"covered": ["eye.right"], "unsure": ["brow.right"]},
+        "strands": {"covered": [], "unsure": ["eye.left", "eye.right", "brow.left", "brow.right"]},
+        "straw": {"covered": [], "unsure": ["mouth"]}
     }
 }

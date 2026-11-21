@@ -18,6 +18,41 @@ Every method scores each region's visibility from 0 (covered) to 1:
 
 Each runs on the face cropped and scaled to 320×320.
 
+A fourth method, `cons` (self-consistency), runs the landmarker again on the
+frame rotated, shifted and zoomed and scores each region by how far its
+blendshapes move.
+
+## Findings (2026-11-21)
+
+Recommended: the **gate** (`gate.h`): the segmenter judges which regions are
+covered, with per-region thresholds, and runs only when a region's appearance
+has changed since its last judgement (or once a second), at most 5 times a
+second. A covered region's blendshapes are set to 0.
+
+- Real coverings (100 photos, 92 covered regions): the segmenter at the gate's
+  thresholds catches 87 and marks no visible region covered. The misses are
+  headset microphones (blendshapes mostly barely affected), a pen, and a phone
+  grazing an eye. Thin objects across the mouth are its weak spot.
+- Simulated clips (`--clips`, 276 s): 86/92 covered region-segments caught,
+  0.2% of visible region-frames marked covered (0% on expressions, head turns
+  and dim light), the segmenter ran 1.26 times a second, and the gate itself
+  costs 0.4 ms a frame. The segmenter takes ~68 ms, so in the app it belongs
+  on its own thread (about 9% of a core), adding about one run of delay.
+- Under real coverings, blendshapes are wrong in most covered regions (46 of
+  68; median error 0.26 against the uncovered photo), confirming the problem.
+- Self-consistency predicts broken blendshapes well under pasted patches
+  (`--sweep`, AUC 0.82) but not under real coverings (region AUC 0.70): the
+  landmarker's guesses under a real hat or mask are steady. Small
+  perturbations work as well as large ones. The tracker's own frame-to-frame
+  wobble (free) reaches AUC 0.84 on simulated clips of real coverings: a
+  possible extra trigger, not a judge.
+- Rejected: cheek skin colour (fails on hands and when masks cover the
+  cheeks), comparison with a reference frame (fires on closed eyes and
+  smiles), segmenting a zoomed mouth crop (no gain on pens, double the cost).
+
+`--timing` measures the per-frame costs; `--dump <csv>` writes every image's
+blendshapes and method scores.
+
 ## Running
 
 ```powershell

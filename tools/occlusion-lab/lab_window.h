@@ -1,7 +1,9 @@
 #pragma once
 
+#include "gate.h"
 #include "lab.h"
 
+#include <QElapsedTimer>
 #include <QMainWindow>
 
 #include <map>
@@ -34,7 +36,7 @@ private:
     void cameraFrame(const QVideoFrame& frame);
     void setReferenceFromCurrent();
     void runBenchmark();
-    void process(const QImage& image, const std::array<bool, kRegionCount>* truth);
+    void process(const QImage& image, const std::array<bool, kRegionCount>* truth, bool live = false);
     void refresh();
 
     Lab* lab_;
@@ -60,6 +62,8 @@ private:
     std::unique_ptr<QMediaCaptureSession> session_;
     std::unique_ptr<QVideoSink> sink_;
     bool busy_ = false;
+    std::unique_ptr<OcclusionGate> gate_;  // camera mode
+    QElapsedTimer live_clock_;
 };
 
 } // namespace occlusion

@@ -52,6 +52,17 @@ std::unique_ptr<Lab> Lab::create(QString* error, const QString& library, const Q
         return nullptr;
     }
     lab->tracker = std::move(*tracker);
+    options.mode = game_face::FaceTrackerOptions::Mode::Video;
+    auto video = game_face::FaceTracker::create(options);
+    if (!video) {
+        *error = QString::fromStdString(video.error().message);
+        return nullptr;
+    }
+    lab->video_tracker = std::move(*video);
+    lab->cons = std::make_unique<ConsistencyMethod>(
+        lab->tracker.get(), std::vector<Perturbation>{{"rot_plus", 5, 0, 0}, {"rot_minus", -5, 0, 0},
+                                                      {"shift", 0, 0.03, 0}, {"zoom", 0, 0, 0.04}});
+    // (Sweep names for these: rot5p, rot5m, shift3, zoom4.)
 
     lab->segmenter = Segmenter::create(
         lib, seg_model.isEmpty() ? besideProgram("selfie_multiclass_256x256.tflite") : seg_model, error);

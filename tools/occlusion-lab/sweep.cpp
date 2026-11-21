@@ -69,46 +69,40 @@ bool endsWith(const std::string& s, const char* suffix)
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 
-std::string swapSide(const std::string& name)
-{
-    if (endsWith(name, "Left"))
-        return name.substr(0, name.size() - 4) + "Right";
-    if (endsWith(name, "Right"))
-        return name.substr(0, name.size() - 5) + "Left";
-    return name;
-}
-
-struct Variant {
-    const char* name;
-    QImage image;
-    bool mirrored = false;
+// Perturbations of the whole frame, large and small.
+const std::vector<Perturbation> kFull = {
+    {"rot5p", 5, 0, 0}, {"rot5m", -5, 0, 0}, {"shift3", 0, 0.03, 0}, {"zoom4", 0, 0, 0.04},
+    {"rot2p", 2, 0, 0}, {"rot2m", -2, 0, 0}, {"shift1", 0, 0.01, 0}, {"zoom1", 0, 0, 0.015},
+};
+// Perturbations of the 320x320 face crop instead (cheaper to make; "crop"
+// alone measures what cropping changes).
+const std::vector<Perturbation> kCrop = {
+    {"crop", 0, 0, 0}, {"crop_rot5p", 5, 0, 0}, {"crop_shift3", 0, 0.03, 0},
 };
 
-// Perturbed copies of a frame for the consistency check: mirrored (Left and
-// Right blendshapes swap), rotated +-5 degrees, shifted 3% of the width, and
-// zoomed in 8%.
-std::vector<Variant> variants(const QImage& image)
+// A simulated clip of a still face: per frame, sensor noise (uniform +-4) and
+// sub-pixel head motion (+-0.7 px, +-0.3 degrees), through the video-mode
+// tracker. Returns each blendshape's range over the frames after the first two.
+std::map<std::string, std::pair<float, float>> noisyClip(Lab& lab, const QImage& image, std::int64_t* clock)
 {
-    std::vector<Variant> out;
-    out.push_back({"mirror", image.flipped(Qt::Horizontal), true});
-    for (double angle : {5.0, -5.0}) {
-        QImage r(image.size(), QImage::Format_RGB888);
-        r.fill(Qt::black);
-        QPainter p(&r);
-        p.setRenderHint(QPainter::SmoothPixmapTransform);
-        p.translate(image.width() / 2.0, image.height() / 2.0);
-        p.rotate(angle);
-        p.translate(-image.width() / 2.0, -image.height() / 2.0);
-        p.drawImage(0, 0, image);
-        p.end();
-        out.push_back({angle > 0 ? "rot_plus" : "rot_minus", r});
+    std::map<std::string, std::pair<float, float>> range;  // min, max
+    std::uint32_t seed = 12345;
+    for (int f = 0; f < 10; ++f) {
+        const QImage frame = cameraFrame(image, seed);
+        *clock += 33;
+        auto face = lab.video_tracker->detect(
+            {frame.constBits(), frame.width(), frame.height(), static_cast<int>(frame.bytesPerLine())}, *clock);
+        if (f < 2 || !face || !face->face_found)
+            continue;
+        for (const auto& b : face->blendshapes) {
+            auto [it, fresh] = range.try_emplace(b.name, b.score, b.score);
+            if (!fresh) {
+                it->second.first = std::min(it->second.first, b.score);
+                it->second.second = std::max(it->second.second, b.score);
+            }
+        }
     }
-    const int d = std::max(1, image.width() * 3 / 100);
-    out.push_back({"shift", image.copy(QRect(-d, -d, image.width(), image.height()))});
-    const QRect inner(image.width() * 4 / 100, image.height() * 4 / 100, image.width() * 92 / 100,
-                      image.height() * 92 / 100);
-    out.push_back({"zoom", image.copy(inner).scaled(image.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)});
-    return out;
+    return range;
 }
 
 // Pixels a texture patch comes from, in its image.
@@ -166,12 +160,15 @@ int runSweep(Lab& lab, const SweepOptions& o)
         }
         cons.emplace(&cons_file);
         *cons << "person,base,region,direction,texture,target,coverage,name,base_value,value,err";
-        for (const auto& v : variants(QImage(8, 8, QImage::Format_RGB888)))
+        for (const auto& v : kFull)
             *cons << ",d_" << v.name;
-        *cons << "\n";
+        for (const auto& v : kCrop)
+            *cons << ",d_" << v.name;
+        *cons << ",d_vrange,d_vmean\n";
     }
 
     const char* directions[] = {"top", "bottom", "imgleft", "imgright"};
+    std::int64_t clock = 0;  // the video-mode tracker's timestamps
     const char* textures[] = {"hand", "fabric", "flat"};
 
     for (const auto& [person, names] : files) {
@@ -255,22 +252,18 @@ int runSweep(Lab& lab, const SweepOptions& o)
                         // The same image, perturbed: how far does each of the
                         // region's blendshapes move?
                         std::vector<std::optional<std::map<std::string, float>>> other;
-                        for (const auto& v : variants(image)) {
-                            game_face::FaceFrame vf;
-                            QString verr;
-                            if (lab.track(v.image, &verr, &vf) && vf.face_found) {
-                                auto s = shapes(vf);
-                                if (v.mirrored) {
-                                    std::map<std::string, float> swapped;
-                                    for (const auto& [n, b] : s)
-                                        swapped[swapSide(n)] = b;
-                                    s = std::move(swapped);
-                                }
-                                other.emplace_back(std::move(s));
-                            } else {
-                                other.emplace_back(std::nullopt);
-                            }
-                        }
+                        auto track_shapes = [&](const QImage& img) -> std::optional<std::map<std::string, float>> {
+                            auto vf = lab.tracker->detect(
+                                {img.constBits(), img.width(), img.height(), static_cast<int>(img.bytesPerLine())}, 0);
+                            if (!vf || !vf->face_found)
+                                return std::nullopt;
+                            return shapes(*vf);
+                        };
+                        for (const auto& v : kFull)
+                            other.push_back(track_shapes(perturb(image, v)));
+                        for (const auto& v : kCrop)
+                            other.push_back(track_shapes(perturb(frame->image, v)));
+                        const auto clip = noisyClip(lab, image, &clock);
                         for (const auto& [name, b0] : base_shapes) {
                             if (!inGroup(region, name) || !now.contains(name))
                                 continue;
@@ -283,6 +276,13 @@ int runSweep(Lab& lab, const SweepOptions& o)
                                 *cons << ",";
                                 if (s && s->contains(name))
                                     *cons << QString::number(std::abs(s->at(name) - b), 'f', 3);
+                            }
+                            if (const auto c = clip.find(name); c != clip.end()) {
+                                const double mid = (c->second.first + c->second.second) / 2;
+                                *cons << "," << QString::number(c->second.second - c->second.first, 'f', 3) << ","
+                                      << QString::number(std::abs(mid - b), 'f', 3);
+                            } else {
+                                *cons << ",,";
                             }
                             *cons << "\n";
                         }

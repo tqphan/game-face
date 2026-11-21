@@ -29,6 +29,8 @@ qt_add_executable(occlusion-lab
     regions.cpp regions.h
     segmenter.cpp segmenter.h
     sweep.cpp sweep.h
+    gate.cpp gate.h
+    clips.cpp clips.h
 )
 # Optimised even in Debug builds, so the per-method timings mean something.
 if(NOT MSVC)
