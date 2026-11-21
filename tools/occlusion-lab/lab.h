@@ -29,7 +29,7 @@ struct Lab {
     static std::unique_ptr<Lab> create(QString* error, const QString& library = {},
                                        const QString& face_model = {}, const QString& seg_model = {});
 
-    std::optional<WorkFrame> track(const QImage& image, QString* error);
+    std::optional<WorkFrame> track(const QImage& image, QString* error, game_face::FaceFrame* face = nullptr);
 };
 
 // A labelled image: <dataset>/<person>/<name>.(png|jpg), labelled in

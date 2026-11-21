@@ -9,6 +9,7 @@
 
 #include "lab.h"
 #include "lab_window.h"
+#include "sweep.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -21,7 +22,7 @@ int main(int argc, char** argv)
     // The bench needs no window; QGuiApplication still lets QPainter draw text.
     bool bench = false;
     for (int i = 1; i < argc; ++i)
-        bench = bench || QByteArray(argv[i]) == "--bench";
+        bench = bench || QByteArray(argv[i]) == "--bench" || QByteArray(argv[i]) == "--sweep";
     std::unique_ptr<QCoreApplication> app;
     if (bench)
         app = std::make_unique<QGuiApplication>(argc, argv);
@@ -36,6 +37,11 @@ int main(int argc, char** argv)
         {"dataset", "Labelled images: <dir>/<person>/<name>.png and <dir>/labels.json.", "dir"},
         {"bench", "Score the dataset and print the results (no window)."},
         {"annotate", "With --bench: write an annotated image per sample here.", "dir"},
+        {"sweep", "Cover regions by known fractions; write a row per covered image to <csv>.", "csv"},
+        {"person", "With --sweep: only these people (comma separated).", "names"},
+        {"bases", "With --sweep: uncovered images to start from (default clean,smile,surprised,eyes_closed).", "names"},
+        {"step", "With --sweep: coverage step in percent (default 10).", "percent", "10"},
+        {"examples", "With --sweep: save some covered images here.", "dir"},
         {"library", "Path to libmediapipe (default: next to this program).", "path"},
         {"model", "Path to face_landmarker.task (default: next to this program).", "path"},
         {"seg-model", "Path to selfie_multiclass_256x256.tflite (default: next to this program).", "path"},
@@ -47,6 +53,19 @@ int main(int argc, char** argv)
     if (!lab) {
         std::fprintf(stderr, "error: %s\n", qPrintable(error));
         return 1;
+    }
+
+    if (parser.isSet("sweep")) {
+        occlusion::SweepOptions o;
+        o.dataset = parser.value("dataset");
+        o.csv = parser.value("sweep");
+        if (parser.isSet("person"))
+            o.persons = parser.value("person").split(',');
+        if (parser.isSet("bases"))
+            o.bases = parser.value("bases").split(',');
+        o.step = std::max(1, parser.value("step").toInt());
+        o.examples = parser.value("examples");
+        return occlusion::runSweep(*lab, o);
     }
 
     if (bench) {

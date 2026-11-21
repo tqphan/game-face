@@ -35,6 +35,29 @@ darkens what the chosen method doesn't see as visible. With the camera, press
 "Use this frame as the reference" with nothing covering your face before
 judging `ref`.
 
+## Coverage sweep
+
+```powershell
+# one process per person runs them in parallel; ~10 min for all four
+build\tools\occlusion-lab\occlusion-lab.exe --dataset tools\occlusion-lab\dataset --sweep p1.csv --person p1 [--examples dir]
+python tools\occlusion-lab\analyze_sweep.py p1.csv p2.csv p3.csv p4.csv
+```
+
+Starting from each person's uncovered `clean`, `smile`, `surprised` and
+`eyes_closed` images, pastes a rectangle over each region, sliding in from the
+top, bottom, image left or image right, 10% of the region at a time, textured
+with a real hand (from the person's `hand_mouth`), real fabric (their
+`beanie`) or flat grey. Each row records the exact coverage, every method's
+score, and how far the region's blendshapes moved from the uncovered image's
+values. `analyze_sweep.py` reports blendshape error against coverage, scores
+against coverage per texture, how well each method predicts broken blendshapes
+(error > 0.15), and which side's blendshapes move under one-sided coverage.
+
+The pasted rectangles are harsher than real objects in one way: they have no
+outline or context (a hand without fingers or an arm). The segmenter, which
+relies on that context, mostly ignores small skin-coloured or grey patches
+inside the face outline, though it catches real hands in the dataset photos.
+
 ## Dataset
 
 `dataset/<person>/<name>.jpg`, labelled by name in `dataset/labels.json`

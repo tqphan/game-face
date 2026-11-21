@@ -61,7 +61,7 @@ std::unique_ptr<Lab> Lab::create(QString* error, const QString& library, const Q
     return lab;
 }
 
-std::optional<WorkFrame> Lab::track(const QImage& image, QString* error)
+std::optional<WorkFrame> Lab::track(const QImage& image, QString* error, game_face::FaceFrame* face_out)
 {
     const QImage rgb = image.convertToFormat(QImage::Format_RGB888);
     auto face = tracker->detect({rgb.constBits(), rgb.width(), rgb.height(), static_cast<int>(rgb.bytesPerLine())}, 0);
@@ -69,6 +69,8 @@ std::optional<WorkFrame> Lab::track(const QImage& image, QString* error)
         *error = QString::fromStdString(face.error().message);
         return std::nullopt;
     }
+    if (face_out)
+        *face_out = *face;
     auto frame = makeWorkFrame(rgb, *face);
     if (!frame)
         *error = QStringLiteral("no face");
