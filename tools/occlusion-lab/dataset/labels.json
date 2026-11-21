@@ -1,0 +1,21 @@
+{
+    "default": {
+        "clean": [],
+        "beanie": ["brow.left", "brow.right"],
+        "bangs": ["brow.left", "brow.right"],
+        "hand_mouth": ["mouth"],
+        "mask": ["mouth"],
+        "sunglasses": ["eye.left", "eye.right"],
+        "hand_eye": {"covered": ["eye.left"], "unsure": ["brow.left"]},
+        "mug": ["mouth"],
+        "glasses": [],
+        "scarf_cap": ["brow.left", "brow.right", "mouth"],
+        "surprised": [],
+        "smile": [],
+        "eyes_closed": [],
+        "turned": [],
+        "dim": [],
+        "hair_eye": ["eye.right", "brow.right"],
+        "hand_brows": ["brow.left", "brow.right"]
+    }
+}
