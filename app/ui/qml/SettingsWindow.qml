@@ -301,6 +301,15 @@ ApplicationWindow {
                     checked: dialog.settings.settleOnStop
                     onToggled: dialog.settings.settleOnStop = checked
                 }
+                CheckBox {
+                    text: qsTr("Treat covered face parts as neutral")
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 500
+                    ToolTip.text: qsTr("When something covers your eyebrows, eyes or mouth (a hat, a hand, a mask), "
+                                       + "their blendshapes read 0 instead of MediaPipe's guess.")
+                    checked: dialog.settings.occlusionDetection
+                    onToggled: dialog.settings.occlusionDetection = checked
+                }
             }
 
             // Head mouse

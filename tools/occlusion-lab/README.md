@@ -13,7 +13,7 @@ Every method scores each region's visibility from 0 (covered) to 1:
 | method | what it measures | needs |
 |---|---|---|
 | `skin` | fraction of the region the colour of the cheeks (YCrCb median ± spread) | nothing; fails when the cheeks are covered too (masks, scarves) and for hands (skin coloured) |
-| `seg` | mean "face skin" confidence from MediaPipe's selfie multiclass segmenter (hair, body skin such as a hand, clothes and accessories are its other classes) | `selfie_multiclass_256x256.tflite` (Apache 2.0, ~16 MB, downloaded at configure time) |
+| `seg` | mean "face skin" confidence from MediaPipe's selfie multiclass segmenter (hair, body skin such as a hand, clothes and accessories are its other classes) | `selfie_multiclass_256x256.tflite` (Apache 2.0, ~16 MB, downloaded at configure time by cmake/FetchMediaPipe.cmake) |
 | `ref` | luminance correlation × chroma similarity with the same region in a reference capture of the uncovered face, aligned by an affine fit of the region's landmarks | a reference frame per user (in the app: a calibration step) |
 
 Each runs on the face cropped and scaled to 320×320.
@@ -24,7 +24,7 @@ blendshapes move.
 
 ## Findings (2026-11-21)
 
-Recommended: the **gate** (`gate.h`): the segmenter judges which regions are
+Recommended, and now in the app (`app/ui/occlusion_detector.h`, core `occlusion.h`, setting `occlusion.detection`): the **gate** (`gate.h` here): the segmenter judges which regions are
 covered, with per-region thresholds, and runs only when a region's appearance
 has changed since its last judgement (or once a second), at most 5 times a
 second. A covered region's blendshapes are set to 0.

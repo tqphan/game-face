@@ -1,6 +1,6 @@
 /*
  * Declarations for the MediaPipe Tasks C API exported by libmediapipe,
- * limited to what game-face uses (face landmarker + images).
+ * limited to what game-face uses (face landmarker, image segmenter, images).
  *
  * Originally transcribed from the ctypes bindings in PyPI's mediapipe 1.0.1
  * wheel (the .py files under mediapipe/tasks/python/{core,vision,components/containers}),
@@ -138,6 +138,48 @@ typedef int (*MpImageCreateFromUint8DataFn)(int format, int width, int height,
 typedef void (*MpImageFreeFn)(MpImagePtr image);
 
 typedef void (*MpErrorFreeFn)(char* error_msg);
+
+/* vision/core/image.h: reading an image the library made (masks). Float data
+ * is contiguous, width * height values. */
+enum { kMpImageFormatVec32F1 = 9 };
+typedef int (*MpImageGetWidthFn)(MpImagePtr image);
+typedef int (*MpImageGetHeightFn)(MpImagePtr image);
+typedef int (*MpImageDataFloat32Fn)(MpImagePtr image, const float** out, char** error_msg);
+
+/* vision/image_segmenter/image_segmenter.h and image_segmenter_result.h
+ * (checked against MediaPipe v1.0.0, 6d31f1eb). display_names_locale must not
+ * be NULL: the library makes a std::string of it. */
+typedef void (*MpImageSegmenterResultCallback)(int32_t status, const void* result, MpImagePtr image,
+                                               int64_t timestamp_ms);
+
+typedef struct MpImageSegmenterOptions {
+    MpBaseOptions base_options;
+    int running_mode;
+    const char* display_names_locale;
+    bool output_confidence_masks;
+    bool output_category_mask;
+    MpImageSegmenterResultCallback result_callback;  /* live-stream mode only */
+} MpImageSegmenterOptions;
+
+typedef struct MpImageSegmenterResult {
+    MpImagePtr* confidence_masks;  /* one per class, Vec32F1, the input's size */
+    uint32_t confidence_masks_count;
+    MpImagePtr category_mask;
+    uint32_t has_category_mask;
+    float* quality_scores;
+    uint32_t quality_scores_count;
+} MpImageSegmenterResult;
+
+typedef void* MpImageSegmenterPtr;
+
+typedef int (*MpImageSegmenterCreateFn)(MpImageSegmenterOptions* options, MpImageSegmenterPtr* segmenter,
+                                        char** error_msg);
+/* image_processing_options may be NULL. */
+typedef int (*MpImageSegmenterSegmentImageFn)(MpImageSegmenterPtr segmenter, MpImagePtr image,
+                                              const void* image_processing_options,
+                                              MpImageSegmenterResult* result, char** error_msg);
+typedef void (*MpImageSegmenterCloseResultFn)(MpImageSegmenterResult* result);
+typedef int (*MpImageSegmenterCloseFn)(MpImageSegmenterPtr segmenter, char** error_msg);
 
 #ifdef __cplusplus
 }

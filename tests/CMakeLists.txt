@@ -32,6 +32,15 @@ game_face_deploy_mediapipe(tst_tracking_worker)
 add_test(NAME tracking_worker COMMAND tst_tracking_worker)
 set_tests_properties(tracking_worker PROPERTIES LABELS tracking)
 
+# Covered-face detection in the worker (input off), on occlusion-lab's photos.
+qt_add_executable(tst_occlusion_worker tst_occlusion_worker.cpp)
+target_link_libraries(tst_occlusion_worker PRIVATE game_face_tracking Qt6::Test)
+target_compile_definitions(tst_occlusion_worker PRIVATE
+    GAME_FACE_OCCLUSION_DATASET="${PROJECT_SOURCE_DIR}/tools/occlusion-lab/dataset")
+game_face_deploy_mediapipe(tst_occlusion_worker)
+add_test(NAME occlusion_worker COMMAND tst_occlusion_worker)
+set_tests_properties(occlusion_worker PROPERTIES LABELS tracking)
+
 # Input on, recorded as text.
 qt_add_executable(tst_head_mouse_e2e tst_head_mouse_e2e.cpp worker_harness.h)
 target_link_libraries(tst_head_mouse_e2e PRIVATE face_render game_face_tracking Qt6::Test)

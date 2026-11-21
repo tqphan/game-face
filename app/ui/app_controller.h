@@ -57,6 +57,9 @@ class AppController : public QObject {
     Q_PROPERTY(int profileIndex READ profileIndex WRITE setProfileIndex NOTIFY profileIndexChanged)
     Q_PROPERTY(bool tracking READ tracking NOTIFY trackingChanged)
     Q_PROPERTY(bool faceFound READ faceFound NOTIFY faceFoundChanged)
+    // Face parts something covers ("left eyebrow", ...), whose blendshapes
+    // read 0; empty when none are or detection is off.
+    Q_PROPERTY(QStringList coveredRegions READ coveredRegions NOTIFY coveredRegionsChanged)
     // Profiles changed since they were last loaded or saved.
     Q_PROPERTY(bool profilesDirty READ profilesDirty NOTIFY profilesDirtyChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY statusMessageChanged)
@@ -97,6 +100,7 @@ public:
     void setProfileIndex(int index);
     bool tracking() const { return tracking_; }
     bool faceFound() const { return faceFound_; }
+    QStringList coveredRegions() const { return coveredRegions_; }
     bool profilesDirty() const { return profilesDirty_; }
     QString statusMessage() const { return statusMessage_; }
     QVariantList cameras() const;
@@ -141,6 +145,7 @@ signals:
     void profileIndexChanged();
     void trackingChanged();
     void faceFoundChanged();
+    void coveredRegionsChanged();
     void profilesDirtyChanged();
     void statusMessageChanged();
     void camerasChanged();
@@ -178,6 +183,7 @@ private:
     void applySoundSettings();
     void setStatus(const QString& message);
     void setFaceFound(bool found);
+    void setCoveredRegions(const QStringList& regions);
     QCameraDevice chooseCamera() const;
     std::filesystem::path configFile(const char* name) const;
 
@@ -216,6 +222,7 @@ private:
     bool initialized_ = false;
     bool tracking_ = false;
     bool faceFound_ = false;
+    QStringList coveredRegions_;
     bool profilesDirty_ = false;
     QString statusMessage_;
     std::vector<game_face::Landmark> landmarks_;

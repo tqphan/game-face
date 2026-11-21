@@ -114,9 +114,31 @@ set(MEDIAPIPE_LICENSE_FILES ${_mp_dir}/LICENSE.mediapipe ${_mp_dir}/LICENSE.open
 
 message(STATUS "MediaPipe ${MEDIAPIPE_VERSION} (${MEDIAPIPE_RELEASE}): ${MEDIAPIPE_LIBRARY}")
 
-# Copies libmediapipe, the libraries it needs, and the face landmarker model
-# next to a target's binary, or into Contents/Frameworks and Contents/Resources
-# of a macOS app bundle.
+# MediaPipe's selfie multiclass segmenter (Apache 2.0, ~16 MB), which detects
+# covered face parts (app/ui/occlusion_detector.h). Too big to commit; fetched
+# once from MediaPipe's model storage, version 1, and checked. Under
+# _deps/mediapipe-* so CI caches it with libmediapipe.
+set(GAME_FACE_SEGMENTER_MODEL ${CMAKE_BINARY_DIR}/_deps/mediapipe-models/selfie_multiclass_256x256.tflite)
+if(NOT EXISTS ${GAME_FACE_SEGMENTER_MODEL})
+    message(STATUS "Downloading selfie_multiclass_256x256.tflite")
+    file(DOWNLOAD
+        https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite
+        ${GAME_FACE_SEGMENTER_MODEL}.part
+        EXPECTED_HASH SHA256=c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0
+        TLS_VERIFY ON
+        STATUS _seg_status)
+    list(GET _seg_status 0 _seg_code)
+    if(NOT _seg_code EQUAL 0)
+        file(REMOVE ${GAME_FACE_SEGMENTER_MODEL}.part)
+        message(FATAL_ERROR "Downloading selfie_multiclass_256x256.tflite failed: ${_seg_status}")
+    endif()
+    file(RENAME ${GAME_FACE_SEGMENTER_MODEL}.part ${GAME_FACE_SEGMENTER_MODEL})
+endif()
+set(GAME_FACE_MODELS ${GAME_FACE_FACE_MODEL} ${GAME_FACE_SEGMENTER_MODEL})
+
+# Copies libmediapipe, the libraries it needs, and the models (face landmarker,
+# segmenter) next to a target's binary, or into Contents/Frameworks and
+# Contents/Resources of a macOS app bundle.
 function(game_face_deploy_mediapipe target)
     get_target_property(bundle ${target} MACOSX_BUNDLE)
     if(APPLE AND bundle)
@@ -129,7 +151,7 @@ function(game_face_deploy_mediapipe target)
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory ${lib_dir} ${model_dir}
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MEDIAPIPE_RUNTIME_FILES} ${lib_dir}
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GAME_FACE_FACE_MODEL} ${model_dir}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GAME_FACE_MODELS} ${model_dir}
         VERBATIM)
 endfunction()
 
@@ -140,10 +162,10 @@ function(game_face_install_mediapipe target)
     if(APPLE AND bundle)
         set(contents ${target}.app/Contents)
         install(FILES ${MEDIAPIPE_RUNTIME_FILES} DESTINATION ${contents}/Frameworks)
-        install(FILES ${GAME_FACE_FACE_MODEL} DESTINATION ${contents}/Resources)
+        install(FILES ${GAME_FACE_MODELS} DESTINATION ${contents}/Resources)
         install(FILES ${MEDIAPIPE_LICENSE_FILES} DESTINATION ${contents}/Resources/licenses)
     else()
-        install(FILES ${MEDIAPIPE_RUNTIME_FILES} ${GAME_FACE_FACE_MODEL}
+        install(FILES ${MEDIAPIPE_RUNTIME_FILES} ${GAME_FACE_MODELS}
             DESTINATION ${CMAKE_INSTALL_BINDIR})
         install(FILES ${MEDIAPIPE_LICENSE_FILES}
             DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/game-face)

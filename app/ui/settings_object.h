@@ -29,6 +29,7 @@ class SettingsObject : public QObject {
     Q_PROPERTY(bool lockUi MEMBER lockUi NOTIFY changed)
     Q_PROPERTY(bool confirmOnClose MEMBER confirmOnClose NOTIFY changed)
     Q_PROPERTY(bool settleOnStop MEMBER settleOnStop NOTIFY changed)
+    Q_PROPERTY(bool occlusionDetection MEMBER occlusionDetection NOTIFY changed)
     Q_PROPERTY(QString startSound MEMBER startSound NOTIFY changed)
     Q_PROPERTY(QString stopSound MEMBER stopSound NOTIFY changed)
     Q_PROPERTY(double soundVolume MEMBER soundVolume NOTIFY changed)
@@ -74,6 +75,7 @@ public:
     bool lockUi = false;
     bool confirmOnClose = true;
     bool settleOnStop = false;
+    bool occlusionDetection = true;
     QString startSound;
     QString stopSound;
     double soundVolume = 0.5;

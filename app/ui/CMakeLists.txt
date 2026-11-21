@@ -7,6 +7,7 @@ qt_policy(SET QTP0004 NEW)
 # GUI; the app and the end-to-end tests (tests/) use it.
 qt_add_library(game_face_tracking STATIC
     tracking_worker.h tracking_worker.cpp
+    occlusion_detector.h occlusion_detector.cpp
     frame_player.h frame_player.cpp
     simple_action.h simple_action.cpp
 )

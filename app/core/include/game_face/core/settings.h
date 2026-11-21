@@ -42,6 +42,9 @@ struct Settings {
     // settle.on.stop (new): when tracking stops or the camera is interrupted,
     // run the bindings once as if every blendshape dropped to 0.
     bool settle_on_stop = false;
+    // occlusion.detection (new): set the blendshapes of face parts something
+    // covers (a hat, a hand, a mask) to 0 instead of MediaPipe's guess.
+    bool occlusion_detection = true;
     // sound.start / sound.stop (new): played whenever any binding's start or
     // stop fires; a name from assets/sounds without the extension, or empty
     // for none.

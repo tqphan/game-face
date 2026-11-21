@@ -1,5 +1,7 @@
 #include "tracking_worker.h"
 
+#include "occlusion_detector.h"
+
 #include <input_devices_simulator/script.h>
 #include <input_devices_simulator/simulator.h>
 
@@ -45,6 +47,17 @@ QString TrackingWorker::start(const TrackerConfig& config)
     if (!tracker)
         return QString::fromStdString(tracker.error().message);
     tracker_ = std::move(*tracker);
+    occlusion_.reset();
+    if (!config.segmenter_model_path.empty()) {
+        // Optional: tracking works without it.
+        auto detector = std::make_unique<OcclusionDetector>();
+        const QString error = detector->start(config.library_path, config.segmenter_model_path,
+                                              config.occlusion_synchronous);
+        if (error.isEmpty())
+            occlusion_ = std::move(detector);
+        else if (onError)
+            onError(tr("Covered face parts won't be detected: %1").arg(error));
+    }
     engine_.reset();
     head_mouse_.reset();
     had_face_ = false;
@@ -59,6 +72,7 @@ void TrackingWorker::stop()
     engine_.reset();
     head_mouse_.reset();
     tracker_.reset();
+    occlusion_.reset();
 }
 
 void TrackingWorker::setProfile(const game_face::Profile& profile, bool keep_state)
@@ -95,6 +109,15 @@ void TrackingWorker::setSettleOnStop(bool enabled)
     settle_on_stop_ = enabled;
 }
 
+void TrackingWorker::setOcclusionDetection(bool enabled)
+{
+    if (enabled == occlusion_enabled_)
+        return;
+    occlusion_enabled_ = enabled;
+    if (occlusion_)
+        occlusion_->reset();  // judge afresh when it's back on
+}
+
 void TrackingWorker::setHeadMouseSettings(const game_face::HeadMouseSettings& settings)
 {
     head_mouse_.setSettings(settings);
@@ -121,6 +144,8 @@ void TrackingWorker::pause()
     releaseAll();
     engine_.reset();
     head_mouse_.reset();
+    if (occlusion_)
+        occlusion_->reset();
     had_face_ = false;
 }
 
@@ -143,6 +168,11 @@ void TrackingWorker::process(const QImage& image, double time_ms)
         } else if (face->face_found) {
             result.face_found = true;
             result.signal_values = game_face::toSignals(*face);
+            if (occlusion_ && occlusion_enabled_) {
+                // MediaPipe guesses covered parts; read them as neutral instead.
+                result.covered = occlusion_->update(image, face->landmarks, time_ms);
+                game_face::zeroCoveredBlendshapes(result.signal_values, result.covered);
+            }
             std::copy_n(result.signal_values.begin(), result.scores.size(), result.scores.begin());
             result.landmarks = std::move(face->landmarks);
             // As in the original app, bindings only see frames with a face,
@@ -157,8 +187,10 @@ void TrackingWorker::process(const QImage& image, double time_ms)
     }
     if (!result.face_found && had_face_) {
         // Lost the face: forget the motion, so the pointer doesn't jump when
-        // it's back.
+        // it's back, and what was covered.
         head_mouse_.reset();
+        if (occlusion_)
+            occlusion_->reset();
     }
     had_face_ = result.face_found;
     result.head_mouse_calibrating = head_mouse_.calibrating();

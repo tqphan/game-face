@@ -175,6 +175,22 @@ Pane {
                 }
             }
 
+            // Covered face parts read as neutral; say which, so a binding
+            // that doesn't fire isn't a mystery.
+            Label {
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottomMargin: 6
+                width: Math.min(implicitWidth, parent.width - 12)
+                visible: App.tracking && App.faceFound && App.coveredRegions.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: "white"
+                text: qsTr("Covered, reading as neutral: %1").arg(App.coveredRegions.join(", "))
+                background: Rectangle { color: "black"; opacity: 0.6; radius: 3 }
+                padding: 4
+            }
+
             Label {
                 anchors.centerIn: parent
                 visible: !App.tracking || !App.faceFound

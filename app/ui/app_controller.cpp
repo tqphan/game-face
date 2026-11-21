@@ -414,6 +414,7 @@ void AppController::startTracking()
     TrackerConfig config;
     config.library_path = toPath(libraryDir + "/" + kMediaPipeLibrary);
     config.model_path = toPath(modelDir + "/face_landmarker.task");
+    config.segmenter_model_path = toPath(modelDir + "/selfie_multiclass_256x256.tflite");
     config.detection_confidence = static_cast<float>(settings_->detectionConfidence);
     config.presence_confidence = static_cast<float>(settings_->presenceConfidence);
     config.tracking_confidence = static_cast<float>(settings_->trackingConfidence);
@@ -531,6 +532,7 @@ void AppController::clearLiveState()
 {
     landmarks_.clear();
     setFaceFound(false);
+    setCoveredRegions({});
     bindingModel_->clearLiveState();
     blendshapeModel_->setScores({});
     headMouseAxes_.clear();
@@ -584,6 +586,17 @@ void AppController::onFrameResult(FrameResult result)
     }
     bindingModel_->setLiveState(result.status, result.scores);
 
+    QStringList covered;
+    if (result.face_found) {
+        // The subject's left and right, as the blendshape names use them.
+        const QString names[] = {tr("right eyebrow"), tr("left eyebrow"), tr("right eye"), tr("left eye"),
+                                 tr("mouth")};
+        for (std::size_t r = 0; r < result.covered.size(); ++r)
+            if (result.covered[r])
+                covered << names[r];
+    }
+    setCoveredRegions(covered);
+
     headMouseAxes_.clear();
     for (const auto& axis : result.head_mouse.axes)
         headMouseAxes_ << QVariantMap{{"active", axis.active}, {"raw", axis.raw}, {"normalised", axis.normalised}};
@@ -633,6 +646,7 @@ void AppController::sendWorkerSettings()
 {
     const bool enabled = settings_->allowInputSimulation;
     const bool settle = settings_->settleOnStop;
+    const bool occlusion = settings_->occlusionDetection;
     const game_face::HeadMouseSettings headMouse = settings_->headMouse()->toSettings();
     // Absolute mode's screen, in physical pixels like the simulator's.
     QRect screen;
@@ -642,9 +656,10 @@ void AppController::sendWorkerSettings()
         screen = QRect(qRound(g.x() * ratio), qRound(g.y() * ratio), qRound(g.width() * ratio),
                        qRound(g.height() * ratio));
     }
-    onWorker([w = worker_, enabled, settle, headMouse, screen] {
+    onWorker([w = worker_, enabled, settle, occlusion, headMouse, screen] {
         w->setInjectionEnabled(enabled);
         w->setSettleOnStop(settle);
+        w->setOcclusionDetection(occlusion);
         w->setHeadMouseSettings(headMouse);
         w->setScreenGeometry(screen);
     });
@@ -775,6 +790,14 @@ void AppController::setStatus(const QString& message)
         return;
     statusMessage_ = message;
     emit statusMessageChanged();
+}
+
+void AppController::setCoveredRegions(const QStringList& regions)
+{
+    if (regions == coveredRegions_)
+        return;
+    coveredRegions_ = regions;
+    emit coveredRegionsChanged();
 }
 
 void AppController::setFaceFound(bool found)

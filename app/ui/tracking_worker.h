@@ -4,6 +4,7 @@
 #include <game_face/core/blendshapes.h>
 #include <game_face/core/face_tracker.h>
 #include <game_face/core/head_mouse.h>
+#include <game_face/core/occlusion.h>
 #include <game_face/core/signals.h>
 
 #include <QElapsedTimer>
@@ -16,6 +17,8 @@
 #include <functional>
 #include <memory>
 #include <vector>
+
+class OcclusionDetector;
 
 namespace input_devices_simulator {
 class Mouse;
@@ -30,6 +33,11 @@ struct TrackerConfig {
     float detection_confidence = 0.5f;
     float presence_confidence = 0.5f;
     float tracking_confidence = 0.5f;
+    // selfie_multiclass_256x256.tflite, for detecting covered face parts;
+    // empty: no detection.
+    std::filesystem::path segmenter_model_path;
+    // Judge covered parts inside process() instead of on a thread (tests).
+    bool occlusion_synchronous = false;
 };
 
 struct FrameResult {
@@ -41,6 +49,9 @@ struct FrameResult {
     // The head mouse's readout for this frame (filled while disabled too).
     game_face::HeadMouseOutput head_mouse;
     bool head_mouse_calibrating = false;
+    // Face parts something covers; their blendshapes in scores and
+    // signal_values are 0. All false when detection is off.
+    game_face::RegionFlags covered{};
 };
 
 // Face tracking, bindings and input injection, on a thread of its own.
@@ -74,6 +85,9 @@ public:
     // When on, stop() and pause() first run the bindings as if every
     // blendshape dropped to 0 (BindingEngine::settle).
     void setSettleOnStop(bool enabled);
+    // Sets the blendshapes of covered face parts to 0 (when the segmenter
+    // model loaded at start()).
+    void setOcclusionDetection(bool enabled);
     void setHeadMouseSettings(const game_face::HeadMouseSettings& settings);
     // Where absolute mode places the pointer, in the simulator's desktop pixels.
     void setScreenGeometry(const QRect& geometry);
@@ -100,6 +114,8 @@ private:
 
     PlatformFactory platform_factory_;
     std::unique_ptr<game_face::FaceTracker> tracker_;
+    std::unique_ptr<OcclusionDetector> occlusion_;
+    bool occlusion_enabled_ = false;
     game_face::BindingEngine engine_;
     game_face::HeadMouse head_mouse_;
     std::unique_ptr<input_devices_simulator::Simulator> simulator_;

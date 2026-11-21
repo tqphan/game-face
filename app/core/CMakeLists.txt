@@ -10,7 +10,9 @@ add_library(game_face_core STATIC
     src/face_tracker.cpp
     src/head_mouse.cpp
     src/head_mouse_settings.cpp
+    src/image_segmenter.cpp
     src/json_util.cpp
+    src/occlusion.cpp
     src/profiles.cpp
     src/settings.cpp
     src/signals.cpp
