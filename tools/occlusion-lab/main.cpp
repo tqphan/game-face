@@ -42,6 +42,8 @@ int main(int argc, char** argv)
         {"bases", "With --sweep: uncovered images to start from (default clean,smile,surprised,eyes_closed).", "names"},
         {"step", "With --sweep: coverage step in percent (default 10).", "percent", "10"},
         {"examples", "With --sweep: save some covered images here.", "dir"},
+        {"no-methods", "With --sweep: don't run the occlusion methods."},
+        {"consistency", "With --sweep: write per-blendshape errors and self-consistency to <csv>.", "csv"},
         {"library", "Path to libmediapipe (default: next to this program).", "path"},
         {"model", "Path to face_landmarker.task (default: next to this program).", "path"},
         {"seg-model", "Path to selfie_multiclass_256x256.tflite (default: next to this program).", "path"},
@@ -65,6 +67,8 @@ int main(int argc, char** argv)
             o.bases = parser.value("bases").split(',');
         o.step = std::max(1, parser.value("step").toInt());
         o.examples = parser.value("examples");
+        o.no_methods = parser.isSet("no-methods");
+        o.consistency_csv = parser.value("consistency");
         return occlusion::runSweep(*lab, o);
     }
 

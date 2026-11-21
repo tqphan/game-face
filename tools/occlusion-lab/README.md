@@ -58,6 +58,23 @@ outline or context (a hand without fingers or an arm). The segmenter, which
 relies on that context, mostly ignores small skin-coloured or grey patches
 inside the face outline, though it catches real hands in the dataset photos.
 
+### Self-consistency
+
+```powershell
+occlusion-lab.exe --dataset tools\occlusion-lab\dataset --sweep p1.csv --consistency p1_c.csv --no-methods --person p1
+python tools\occlusion-lab\analyze_consistency.py --cons p1_c.csv ... [--methods <sweep CSVs with method scores>]
+```
+
+Instead of asking whether a region is covered, asks whether each blendshape is
+trustworthy: the landmarker runs again on the frame mirrored, rotated ±5°,
+shifted 3% and zoomed 8%, and a blendshape that moves a lot between them is
+suspect (a visible region is read from the pixels and stays put; a covered one
+is guessed, and the guess wanders). `--consistency` writes one row per region
+blendshape per covered image with its true error and each perturbation's
+change; the analysis reports how well each signal predicts broken blendshapes
+(error > 0.15) and flips across 0.5 (false or missed fires), next to the
+coverage itself and the occlusion methods.
+
 ## Dataset
 
 `dataset/<person>/<name>.jpg`, labelled by name in `dataset/labels.json`

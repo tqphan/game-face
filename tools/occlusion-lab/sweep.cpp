@@ -69,6 +69,48 @@ bool endsWith(const std::string& s, const char* suffix)
     return s.size() >= n && s.compare(s.size() - n, n, suffix) == 0;
 }
 
+std::string swapSide(const std::string& name)
+{
+    if (endsWith(name, "Left"))
+        return name.substr(0, name.size() - 4) + "Right";
+    if (endsWith(name, "Right"))
+        return name.substr(0, name.size() - 5) + "Left";
+    return name;
+}
+
+struct Variant {
+    const char* name;
+    QImage image;
+    bool mirrored = false;
+};
+
+// Perturbed copies of a frame for the consistency check: mirrored (Left and
+// Right blendshapes swap), rotated +-5 degrees, shifted 3% of the width, and
+// zoomed in 8%.
+std::vector<Variant> variants(const QImage& image)
+{
+    std::vector<Variant> out;
+    out.push_back({"mirror", image.flipped(Qt::Horizontal), true});
+    for (double angle : {5.0, -5.0}) {
+        QImage r(image.size(), QImage::Format_RGB888);
+        r.fill(Qt::black);
+        QPainter p(&r);
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        p.translate(image.width() / 2.0, image.height() / 2.0);
+        p.rotate(angle);
+        p.translate(-image.width() / 2.0, -image.height() / 2.0);
+        p.drawImage(0, 0, image);
+        p.end();
+        out.push_back({angle > 0 ? "rot_plus" : "rot_minus", r});
+    }
+    const int d = std::max(1, image.width() * 3 / 100);
+    out.push_back({"shift", image.copy(QRect(-d, -d, image.width(), image.height()))});
+    const QRect inner(image.width() * 4 / 100, image.height() * 4 / 100, image.width() * 92 / 100,
+                      image.height() * 92 / 100);
+    out.push_back({"zoom", image.copy(inner).scaled(image.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)});
+    return out;
+}
+
 // Pixels a texture patch comes from, in its image.
 std::optional<QImage> patch(Lab& lab, const QString& path, const char* kind)
 {
@@ -114,6 +156,20 @@ int runSweep(Lab& lab, const SweepOptions& o)
     out << ",err_group,err_left,err_right,err_center,worst,worst_base,worst_now\n";
     if (!o.examples.isEmpty())
         QDir().mkpath(o.examples);
+
+    QFile cons_file(o.consistency_csv);
+    std::optional<QTextStream> cons;
+    if (!o.consistency_csv.isEmpty()) {
+        if (!cons_file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            std::fprintf(stderr, "error: can't write %s\n", qPrintable(o.consistency_csv));
+            return 1;
+        }
+        cons.emplace(&cons_file);
+        *cons << "person,base,region,direction,texture,target,coverage,name,base_value,value,err";
+        for (const auto& v : variants(QImage(8, 8, QImage::Format_RGB888)))
+            *cons << ",d_" << v.name;
+        *cons << "\n";
+    }
 
     const char* directions[] = {"top", "bottom", "imgleft", "imgright"};
     const char* textures[] = {"hand", "fabric", "flat"};
@@ -187,11 +243,50 @@ int runSweep(Lab& lab, const SweepOptions& o)
                         out << ",,,,,,,\n";
                         return;
                     }
-                    for (Method* m : lab.methods())
-                        out << "," << QString::number(m->score(*frame)[static_cast<std::size_t>(region)], 'f', 3);
-                    if (!example.isEmpty())
+                    for (Method* m : lab.methods()) {
+                        out << ",";
+                        if (!o.no_methods)
+                            out << QString::number(m->score(*frame)[static_cast<std::size_t>(region)], 'f', 3);
+                    }
+                    if (!example.isEmpty() && !o.no_methods)
                         save_example();
                     const auto now = shapes(face);
+                    if (cons) {
+                        // The same image, perturbed: how far does each of the
+                        // region's blendshapes move?
+                        std::vector<std::optional<std::map<std::string, float>>> other;
+                        for (const auto& v : variants(image)) {
+                            game_face::FaceFrame vf;
+                            QString verr;
+                            if (lab.track(v.image, &verr, &vf) && vf.face_found) {
+                                auto s = shapes(vf);
+                                if (v.mirrored) {
+                                    std::map<std::string, float> swapped;
+                                    for (const auto& [n, b] : s)
+                                        swapped[swapSide(n)] = b;
+                                    s = std::move(swapped);
+                                }
+                                other.emplace_back(std::move(s));
+                            } else {
+                                other.emplace_back(std::nullopt);
+                            }
+                        }
+                        for (const auto& [name, b0] : base_shapes) {
+                            if (!inGroup(region, name) || !now.contains(name))
+                                continue;
+                            const double b = now.at(name);
+                            *cons << person << "," << base_name << "," << regionName(region).data() << "," << dir
+                                  << "," << tex << "," << target << "," << QString::number(coverage, 'f', 3) << ","
+                                  << name.c_str() << "," << QString::number(b0, 'f', 3) << ","
+                                  << QString::number(b, 'f', 3) << "," << QString::number(std::abs(b - b0), 'f', 3);
+                            for (const auto& s : other) {
+                                *cons << ",";
+                                if (s && s->contains(name))
+                                    *cons << QString::number(std::abs(s->at(name) - b), 'f', 3);
+                            }
+                            *cons << "\n";
+                        }
+                    }
                     double eg = 0, el = 0, er = 0, ec = 0;
                     std::string worst;
                     for (const auto& [name, b0] : base_shapes) {

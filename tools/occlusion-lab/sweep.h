@@ -21,6 +21,11 @@ struct SweepOptions {
     QStringList bases{"clean", "smile", "surprised", "eyes_closed"};
     int step = 10;             // coverage step, percent
     QString examples;          // if set, write a few composited images here
+    bool no_methods = false;   // skip the occlusion methods (much faster)
+    // If set: one row per region blendshape per covered image, with its error
+    // and how far it moves when the image is mirrored, rotated, shifted or
+    // zoomed (the self-consistency check).
+    QString consistency_csv;
 };
 
 int runSweep(Lab& lab, const SweepOptions& options);
