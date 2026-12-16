@@ -1,10 +1,9 @@
 #pragma once
 
 // MediaPipe's ImageSegmenter task through libmediapipe's C API, for the
-// selfie multiclass model (selfie_multiclass_256x256.tflite). Declarations are
-// transcribed from mediapipe/tasks/c/vision/image_segmenter/*.h and
-// vision/core/image.h at MediaPipe v1.0.0 (6d31f1eb), the commit the pinned
-// libmediapipe release is built from.
+// selfie multiclass model (selfie_multiclass_256x256.tflite). The declarations
+// are game-face's, in third_party/mediapipe_c/mediapipe_c_api.h, which follow
+// the pinned MediaPipe version.
 
 #include <QImage>
 #include <QLibrary>

@@ -4,13 +4,17 @@
  *
  * Originally transcribed from the ctypes bindings in PyPI's mediapipe 1.0.1
  * wheel (the .py files under mediapipe/tasks/python/{core,vision,components/containers}),
- * and checked against the C headers of MediaPipe v1.0.0 (mediapipe/tasks/c), the
+ * and checked against the C headers of MediaPipe v1.4.0 (mediapipe/tasks/c), the
  * source the library is now built from (see cmake/FetchMediaPipe.cmake). Re-check
- * them against those headers whenever MEDIAPIPE_VERSION changes.
+ * them against those headers whenever MEDIAPIPE_VERSION changes: struct layouts
+ * must match exactly (v1.4.0 grew MpBaseOptions, which every task's options
+ * struct starts with, and renumbered MpDelegate).
  *
  * Functions are declared as pointer types because the library is loaded at
  * runtime. Status-returning functions return 0 (kMpOk) on success; on failure,
  * *error_msg receives a string that must be released with MpErrorFree.
+ * Options structs are zero-initialised by the callers; zero is MediaPipe's
+ * default for every field not set explicitly.
  */
 #ifndef GAME_FACE_MEDIAPIPE_C_API_H
 #define GAME_FACE_MEDIAPIPE_C_API_H
@@ -24,8 +28,9 @@ extern "C" {
 
 enum { kMpOk = 0 };
 
-/* core/base_options_c.py */
-enum { kMpDelegateCpu = 0, kMpDelegateGpu = 1 };
+/* core/base_options.h (MpDelegate, MpHostSystem). The default delegate is the
+ * CPU (with XNNPACK); kMpDelegateDefault means the same. */
+enum { kMpDelegateDefault = 0, kMpDelegateCpu = 1, kMpDelegateGpu = 2 };
 enum { kMpHostSystemUnknown = 0, kMpHostSystemLinux = 1, kMpHostSystemMac = 2, kMpHostSystemWindows = 3 };
 
 typedef struct MpBaseOptions {
@@ -33,13 +38,26 @@ typedef struct MpBaseOptions {
     unsigned int model_asset_buffer_count;
     const char* model_asset_path;
     int file_descriptor;          /* -1 when unused */
-    int delegate;
-    int host_environment;
-    int host_system;
+    int delegate;                 /* enum MpDelegate */
+    int host_environment;         /* enum MpHostEnvironment */
+    int host_system;              /* enum MpHostSystem */
     const char* host_version;
     const char* ca_bundle_path;
     const char* app_id;
     const char* app_version;
+    /* New in v1.4.0. Zero for all of them keeps the delegate's defaults: the
+     * CPU delegate's options are only applied when cpu_num_threads > 0 or
+     * cpu_use_xnnpack is set, the GPU and NPU ones only for those delegates. */
+    const char* npu_dispatch_library_dir;
+    int cpu_num_threads;          /* <= 0: MediaPipe's default */
+    bool cpu_use_xnnpack;
+    const char* gpu_cached_kernel_path;
+    const char* gpu_serialized_model_dir;
+    const char* gpu_model_token;
+    int gpu_backend;              /* enum MpGpuBackend */
+    uintptr_t litert_runtime_handle;
+    uintptr_t litert_gpu_accelerator_handle;
+    const void* litert_runtime_context;
 } MpBaseOptions;
 
 /* vision/core/vision_task_running_mode.py */
@@ -79,7 +97,7 @@ typedef struct MpCategories {
 } MpCategories;
 
 /* components/containers/matrix_c.py. data is column-major: element (row r,
- * column c) is data[c * rows + r] (checked against MediaPipe v1.0.0's
+ * column c) is data[c * rows + r] (checked against MediaPipe v1.4.0's
  * mediapipe/tasks/c/components/containers/matrix.h and matrix_converter.cc,
  * which memcpy an Eigen::MatrixXf). */
 typedef struct MpMatrix {
@@ -88,7 +106,9 @@ typedef struct MpMatrix {
     float* data;
 } MpMatrix;
 
-/* vision/face_landmarker.py */
+typedef void* MpImagePtr;
+
+/* vision/face_landmarker/face_landmarker.h and face_landmarker_result.h */
 typedef struct MpFaceLandmarkerResult {
     MpNormalizedLandmarks* face_landmarks;
     uint32_t face_landmarks_count;
@@ -98,9 +118,10 @@ typedef struct MpFaceLandmarkerResult {
     uint32_t facial_transformation_matrixes_count;
 } MpFaceLandmarkerResult;
 
-typedef void (*MpFaceLandmarkerResultCallback)(int32_t status,
-                                               const MpFaceLandmarkerResult* result,
-                                               void* image, int64_t timestamp_ms);
+/* Live-stream mode only; game-face uses image and video modes. */
+typedef void (*MpFaceLandmarkerResultCallback)(void* user_data, int status, const char* error_msg,
+                                               const MpFaceLandmarkerResult* result, MpImagePtr image,
+                                               int64_t timestamp_ms);
 
 typedef struct MpFaceLandmarkerOptions {
     MpBaseOptions base_options;
@@ -112,10 +133,10 @@ typedef struct MpFaceLandmarkerOptions {
     bool output_face_blendshapes;
     bool output_facial_transformation_matrixes;
     MpFaceLandmarkerResultCallback result_callback;  /* live-stream mode only */
+    void* result_callback_user_data;                 /* passed to result_callback */
 } MpFaceLandmarkerOptions;
 
 typedef void* MpFaceLandmarkerPtr;
-typedef void* MpImagePtr;
 
 typedef int (*MpFaceLandmarkerCreateFn)(const MpFaceLandmarkerOptions* options,
                                         MpFaceLandmarkerPtr* landmarker, char** error_msg);
@@ -146,10 +167,12 @@ typedef int (*MpImageGetWidthFn)(MpImagePtr image);
 typedef int (*MpImageGetHeightFn)(MpImagePtr image);
 typedef int (*MpImageDataFloat32Fn)(MpImagePtr image, const float** out, char** error_msg);
 
-/* vision/image_segmenter/image_segmenter.h and image_segmenter_result.h
- * (checked against MediaPipe v1.0.0, 6d31f1eb). display_names_locale must not
- * be NULL: the library makes a std::string of it. */
-typedef void (*MpImageSegmenterResultCallback)(int32_t status, const void* result, MpImagePtr image,
+/* vision/image_segmenter/image_segmenter.h and image_segmenter_result.h.
+ * display_names_locale must not be NULL: the library makes a std::string of it. */
+struct MpImageSegmenterResult;
+/* Live-stream mode only. */
+typedef void (*MpImageSegmenterResultCallback)(void* user_data, int status, const char* error_msg,
+                                               const struct MpImageSegmenterResult* result, MpImagePtr image,
                                                int64_t timestamp_ms);
 
 typedef struct MpImageSegmenterOptions {
@@ -159,6 +182,7 @@ typedef struct MpImageSegmenterOptions {
     bool output_confidence_masks;
     bool output_category_mask;
     MpImageSegmenterResultCallback result_callback;  /* live-stream mode only */
+    void* result_callback_user_data;                 /* passed to result_callback */
 } MpImageSegmenterOptions;
 
 typedef struct MpImageSegmenterResult {

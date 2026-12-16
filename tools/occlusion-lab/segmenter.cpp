@@ -7,47 +7,18 @@
 
 namespace occlusion {
 
-namespace {
-
-// image_segmenter.h: MpImageSegmenterOptions.
-struct SegmenterOptions {
-    MpBaseOptions base_options;
-    int running_mode;
-    const char* display_names_locale;
-    bool output_confidence_masks;
-    bool output_category_mask;
-    void (*result_callback)(int status, const void* result, void* image, int64_t timestamp_ms);
-};
-
-// image_segmenter_result.h: MpImageSegmenterResult.
-struct SegmenterResult {
-    MpImagePtr* confidence_masks;
-    uint32_t confidence_masks_count;
-    MpImagePtr category_mask;
-    uint32_t has_category_mask;
-    float* quality_scores;
-    uint32_t quality_scores_count;
-};
-
-using CreateFn = int (*)(SegmenterOptions*, void**, char**);
-using SegmentImageFn = int (*)(void*, MpImagePtr, const void*, SegmenterResult*, char**);
-using CloseResultFn = void (*)(SegmenterResult*);
-using CloseFn = int (*)(void*, char**);
-using ImageWidthFn = int (*)(MpImagePtr);
-using ImageDataFloat32Fn = int (*)(MpImagePtr, const float**, char**);
-
-} // namespace
-
+// The declarations are game-face's (third_party/mediapipe_c), which follow the
+// pinned MediaPipe version.
 struct Segmenter::Api {
-    CreateFn create = nullptr;
-    SegmentImageFn segmentImage = nullptr;
-    CloseResultFn closeResult = nullptr;
-    CloseFn close = nullptr;
+    MpImageSegmenterCreateFn create = nullptr;
+    MpImageSegmenterSegmentImageFn segmentImage = nullptr;
+    MpImageSegmenterCloseResultFn closeResult = nullptr;
+    MpImageSegmenterCloseFn close = nullptr;
     MpImageCreateFromUint8DataFn createImage = nullptr;
     MpImageFreeFn freeImage = nullptr;
-    ImageWidthFn width = nullptr;
-    ImageWidthFn height = nullptr;
-    ImageDataFloat32Fn dataFloat32 = nullptr;
+    MpImageGetWidthFn width = nullptr;
+    MpImageGetHeightFn height = nullptr;
+    MpImageDataFloat32Fn dataFloat32 = nullptr;
     MpErrorFreeFn freeError = nullptr;
 
     QString take(char* error, const char* context) const
@@ -93,7 +64,7 @@ std::unique_ptr<Segmenter> Segmenter::create(const QString& library_path, const 
     }
 
     const QByteArray model = model_path.toUtf8();
-    SegmenterOptions options{};
+    MpImageSegmenterOptions options{};
     options.base_options.model_asset_path = model.constData();
     options.base_options.file_descriptor = -1;
     options.base_options.delegate = kMpDelegateCpu;
@@ -144,7 +115,7 @@ bool Segmenter::segment(const QImage& image, std::vector<QImage>* masks, QString
         *error = a.take(err, "could not create image");
         return false;
     }
-    SegmenterResult result{};
+    MpImageSegmenterResult result{};
     const int status = a.segmentImage(segmenter_, mp, nullptr, &result, &err);
     a.freeImage(mp);
     if (status != kMpOk) {

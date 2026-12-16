@@ -27,8 +27,8 @@
 #      against that tag's mediapipe/tasks/c headers (struct layouts and function
 #      signatures), then test tracking with the new library.
 
-set(MEDIAPIPE_VERSION v1.0.0)
-set(MEDIAPIPE_RELEASE mediapipe-v1.0.0-f9e8d75)
+set(MEDIAPIPE_VERSION v1.4.0)
+set(MEDIAPIPE_RELEASE mediapipe-v1.4.0-6efb870)
 set(_mp_base https://github.com/tqphan/libmediapipe/releases/download/${MEDIAPIPE_RELEASE})
 
 if(WIN32)
@@ -41,11 +41,11 @@ if(WIN32)
     endif()
     if(_mp_arch MATCHES "^(AMD64|x86_64|x64|X64)$")
         set(_mp_platform windows-x86_64)
-        set(_mp_sha256 c6bfff7a51be9596ae80db6c996625f7459fe658cbed2e1c2e9390ac3dacad9b)
+        set(_mp_sha256 7590698957c4652d147a3c38caee98c81f53bb0ff4d34fc63247421d52db2115)
     elseif(_mp_arch MATCHES "^(ARM64|arm64|aarch64)$")
         # OpenCV is linked in, so the zip has no opencv_world DLL.
         set(_mp_platform windows-arm64)
-        set(_mp_sha256 a57214e1211efb4dc9ee632978408877b6547ace5b337eef636b20e29f028843)
+        set(_mp_sha256 d5d150695969e6699018d03aad2eb33e94b4d5ef6f3bc80493e5c129c52b0b1a)
     else()
         message(FATAL_ERROR "libmediapipe is built for x86_64 and arm64 Windows only, not ${_mp_arch}.")
     endif()
@@ -58,17 +58,17 @@ elseif(APPLE)
         message(FATAL_ERROR "libmediapipe is built for arm64 macOS only (Apple silicon), not ${CMAKE_SYSTEM_PROCESSOR}.")
     endif()
     set(_mp_platform macos-arm64)
-    set(_mp_sha256 eb18f295bfe601ea053e61766b80d1e5e8bff7ebcc00b9570091b1b9ae24220a)
+    set(_mp_sha256 234e207cda65c00b31991f1bb9743510c3938f2df773933618491ced9cb01197)
     set(_mp_lib libmediapipe.dylib)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
     # Built on Ubuntu 24.04, so it needs glibc 2.39 or newer.
     set(_mp_platform linux-x86_64)
-    set(_mp_sha256 729c4a75758529544c407ce2e156ebaefc96161eee5a9c043a53ac8b0aaf4779)
+    set(_mp_sha256 e75571b2314471c96ed13278e05374a49f102822b08e0535955cdcc86399b59a)
     set(_mp_lib libmediapipe.so)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
     # Built on Ubuntu 24.04, so it needs glibc 2.39 or newer.
     set(_mp_platform linux-arm64)
-    set(_mp_sha256 98abdb3e477d49b39c8a6a9df5e9c638b6e09a8d722d3ed19be742eb1dc1ee3c)
+    set(_mp_sha256 e9cadc3c1a376a55a96468bf16377783b19dab4c7cab6f1694f951a7b97efa6a)
     set(_mp_lib libmediapipe.so)
 else()
     message(FATAL_ERROR "libmediapipe is built for Windows (x86_64, arm64), Linux (x86_64, arm64) "
