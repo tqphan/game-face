@@ -66,7 +66,7 @@ QByteArray describe(const RegionFlags& f)
     for (std::size_t i = 0; i < f.size(); ++i)
         if (f[i])
             s += QByteArray(game_face::faceRegionName(static_cast<FaceRegion>(i)).data()) + ' ';
-    return s.isEmpty() ? "none" : s;
+    return s.isEmpty() ? QByteArray("none") : s;
 }
 
 // Runs a worker on `person`'s clean photo, then `name` from t = 1000 ms (so
