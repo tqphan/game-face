@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(game-face
-    VERSION 0.6.0
+    VERSION 0.7.0
     DESCRIPTION "Facial expressions to keyboard and mouse input"
     LANGUAGES CXX)
 
