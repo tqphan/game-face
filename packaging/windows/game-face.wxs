@@ -48,7 +48,8 @@
     <MajorUpgrade DowngradeErrorMessage="A newer version of game-face is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="game_face.ico" SourceFile="game-face.ico" />
+    <!-- Next to this file; WiX resolves bare relative paths against the working directory. -->
+    <Icon Id="game_face.ico" SourceFile="$(sys.SOURCEFILEDIR)game-face.ico" />
     <Property Id="ARPPRODUCTICON" Value="game_face.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/tqphan/game-face" />
 
